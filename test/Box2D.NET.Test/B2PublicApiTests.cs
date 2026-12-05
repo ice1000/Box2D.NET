@@ -22,6 +22,9 @@ public class B2PublicApiTests
         yield return PublicApi(typeof(B2Geometries), nameof(B2Geometries.b2CastShapePolygon), typeof(B2CastOutput), 2, false);
         yield return PublicApi(typeof(B2DynamicTrees), nameof(B2DynamicTrees.b2DynamicTree_CastBox), typeof(B2TreeStats), 5, true);
         yield return PublicApi(typeof(B2Worlds), nameof(B2Worlds.b2World_GetBounds), typeof(B2AABB), 1, false);
+        yield return PublicApi(typeof(B2Types), nameof(B2Types.b2ShouldFiltersCollide), typeof(bool), 2, false);
+        yield return PublicApi(typeof(B2RevoluteJoints), nameof(B2RevoluteJoints.b2RevoluteJoint_SetMaxSpringTorque), typeof(void), 2, false);
+        yield return PublicApi(typeof(B2RevoluteJoints), nameof(B2RevoluteJoints.b2RevoluteJoint_GetMaxSpringTorque), typeof(float), 1, false);
     }
 
     private static TestCaseData PublicApi(Type declaringType, string methodName, Type returnType, int parameterCount, bool isGeneric)

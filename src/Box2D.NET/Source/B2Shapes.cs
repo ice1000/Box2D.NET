@@ -42,17 +42,6 @@ namespace Box2D.NET
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static bool b2ShouldShapesCollide(in B2Filter filterA, in B2Filter filterB)
-        {
-            if (filterA.groupIndex == filterB.groupIndex && filterA.groupIndex != 0)
-            {
-                return filterA.groupIndex > 0;
-            }
-
-            return (filterA.maskBits & filterB.categoryBits) != 0 && (filterA.categoryBits & filterB.maskBits) != 0;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static bool b2ShouldQueryCollide(in B2Filter shapeFilter, in B2QueryFilter queryFilter)
         {
             return (shapeFilter.categoryBits & queryFilter.maskBits) != 0 && (shapeFilter.maskBits & queryFilter.categoryBits) != 0;

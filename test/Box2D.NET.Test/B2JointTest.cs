@@ -12,6 +12,7 @@ using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2MotionLockJoints;
+using static Box2D.NET.B2RevoluteJoints;
 
 namespace Box2D.NET.Test;
 
@@ -367,6 +368,141 @@ public class B2JointTest
         EnsureSmall(p.X - 2.0f, 1.0e-4f);
         EnsureSmall(p.Y - 3.0f, 1.0e-4f);
         Assert.That(b2Body_GetRotation(bodyId).s, Is.EqualTo(0.0f));
+
+        b2DestroyWorld(worldId);
+    }
+
+    [Test]
+    public void ShouldFiltersCollideTest()
+    {
+        B2Filter a = b2DefaultFilter();
+        B2Filter b = b2DefaultFilter();
+        Assert.That(b2ShouldFiltersCollide(a, b), Is.True);
+
+        // Same negative group never collides even when bits match
+        a.groupIndex = -1;
+        b.groupIndex = -1;
+        Assert.That(b2ShouldFiltersCollide(a, b), Is.False);
+
+        // Same positive group always collides even when bits do not match
+        a.groupIndex = 2;
+        b.groupIndex = 2;
+        a.maskBits = 0;
+        b.maskBits = 0;
+        Assert.That(b2ShouldFiltersCollide(a, b), Is.True);
+
+        // Different groups fall back to category/mask bits
+        a.groupIndex = 1;
+        b.groupIndex = 2;
+        a.categoryBits = 0x1;
+        a.maskBits = 0x2;
+        b.categoryBits = 0x2;
+        b.maskBits = 0x1;
+        Assert.That(b2ShouldFiltersCollide(a, b), Is.True);
+
+        b.maskBits = 0x4;
+        Assert.That(b2ShouldFiltersCollide(a, b), Is.False);
+    }
+
+    [Test]
+    public void RevoluteJointMaxSpringTorqueAndConstraintTorque()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.gravity = Vector2Zero;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2BodyDef groundDef = b2DefaultBodyDef();
+        B2BodyId groundId = b2CreateBody(worldId, groundDef);
+
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        bodyDef.enableSleep = false;
+        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        B2Polygon box = b2MakeBox(1.0f, 0.25f);
+        b2CreatePolygonShape(bodyId, shapeDef, box);
+
+        B2RevoluteJointDef jointDef = b2DefaultRevoluteJointDef();
+        Assert.That(jointDef.maxSpringTorque, Is.EqualTo(float.MaxValue));
+
+        jointDef.@base.bodyIdA = groundId;
+        jointDef.@base.bodyIdB = bodyId;
+        jointDef.enableSpring = true;
+        jointDef.hertz = 10.0f;
+        jointDef.dampingRatio = 0.5f;
+        jointDef.targetAngle = 0.5f * B2_PI;
+        jointDef.maxSpringTorque = 5.0f;
+
+        B2JointId jointId = b2CreateRevoluteJoint(worldId, jointDef);
+        Assert.That(b2RevoluteJoint_GetMaxSpringTorque(jointId), Is.EqualTo(5.0f));
+
+        StepScene(worldId, 1);
+
+        // Constraint torque must include spring torque and respect maxSpringTorque
+        float torque = b2Joint_GetConstraintTorque(jointId);
+        Assert.That(MathF.Abs(torque), Is.GreaterThan(0.0f));
+        Assert.That(MathF.Abs(torque), Is.LessThanOrEqualTo(5.0f + 1.0e-3f));
+
+        // Negative values clamp to 0
+        b2RevoluteJoint_SetMaxSpringTorque(jointId, -10.0f);
+        Assert.That(b2RevoluteJoint_GetMaxSpringTorque(jointId), Is.EqualTo(0.0f));
+
+        StepScene(worldId, 1);
+        Assert.That(b2Joint_GetConstraintTorque(jointId), Is.EqualTo(0.0f));
+
+        b2DestroyWorld(worldId);
+    }
+
+    private sealed class PreSolveAnchorCapture
+    {
+        public bool called;
+        public Vector2 anchorA;
+        public Vector2 anchorB;
+    }
+
+    [Test]
+    public void PreSolveSeesCenterOfMassRelativeAnchors()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.gravity = Vector2Zero;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        PreSolveAnchorCapture capture = new PreSolveAnchorCapture();
+        b2World_SetPreSolveCallback(worldId, (B2ShapeId shapeIdA, B2ShapeId shapeIdB, ref B2Manifold manifold, object context) =>
+        {
+            PreSolveAnchorCapture cap = (PreSolveAnchorCapture)context;
+            if (manifold.pointCount > 0)
+            {
+                cap.called = true;
+                cap.anchorA = manifold.points[0].anchorA;
+                cap.anchorB = manifold.points[0].anchorB;
+            }
+        }, null, capture);
+
+        B2BodyDef groundDef = b2DefaultBodyDef();
+        B2BodyId groundId = b2CreateBody(worldId, groundDef);
+        B2ShapeDef groundShapeDef = b2DefaultShapeDef();
+        b2CreatePolygonShape(groundId, groundShapeDef, b2MakeBox(10.0f, 1.0f));
+
+        // Dynamic body whose shape is offset by (0, 2), so its COM is at y = 2.9 while body origin is at y = 0.9
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        bodyDef.position = new B2Pos(0.0f, -0.1f);
+        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        shapeDef.enablePreSolveEvents = true;
+        // Circle centered at local (0, 2) with radius 1 -> world center at (0, 1.9), overlapping ground top y = 1.0
+        B2Circle circle = new B2Circle(new Vector2(0.0f, 2.0f), 1.0f);
+        b2CreateCircleShape(bodyId, shapeDef, circle);
+
+        b2World_Step(worldId, 1.0f / 60.0f, 4);
+
+        Assert.That(capture.called, Is.True);
+        // Contact point is near world (0, 1.0); dynamic body COM is at (0, 1.9), so COM-relative anchor y is ~ -0.9 (not +1.1 relative to origin)
+        Assert.That(capture.anchorB.Y, Is.LessThan(0.0f));
+        Assert.That(capture.anchorB.Y, Is.EqualTo(-0.9f).Within(0.15f));
 
         b2DestroyWorld(worldId);
     }

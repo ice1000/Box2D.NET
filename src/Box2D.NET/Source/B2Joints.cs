@@ -130,6 +130,7 @@ namespace Box2D.NET
         {
             B2RevoluteJointDef def = new B2RevoluteJointDef();
             def.@base = b2DefaultJointDef();
+            def.maxSpringTorque = float.MaxValue;
             def.internalValue = B2_SECRET_COOKIE;
             return def;
         }
@@ -727,6 +728,7 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(def.targetAngle)) == false) return new B2JointId();
             if (B2_CHECK_INPUT(b2IsValidFloat(def.hertz)) == false) return new B2JointId();
             if (B2_CHECK_INPUT(b2IsValidFloat(def.dampingRatio)) == false) return new B2JointId();
+            if (B2_CHECK_INPUT(b2IsValidFloat(def.maxSpringTorque)) == false) return new B2JointId();
             if (B2_CHECK_INPUT(b2IsValidFloat(def.lowerAngle)) == false) return new B2JointId();
             if (B2_CHECK_INPUT(b2IsValidFloat(def.upperAngle)) == false) return new B2JointId();
             if (B2_CHECK_INPUT(b2IsValidFloat(def.maxMotorTorque)) == false) return new B2JointId();
@@ -752,6 +754,7 @@ namespace Box2D.NET
             joint.uj.revoluteJoint.targetAngle = b2ClampFloat(def.targetAngle, -B2_PI, B2_PI);
             joint.uj.revoluteJoint.hertz = def.hertz;
             joint.uj.revoluteJoint.dampingRatio = def.dampingRatio;
+            joint.uj.revoluteJoint.maxSpringTorque = b2MaxFloat(0.0f, def.maxSpringTorque);
 
             float lowerAngle = b2MinFloat(def.lowerAngle, def.upperAngle);
             float upperAngle = b2MaxFloat(def.lowerAngle, def.upperAngle);

@@ -26,6 +26,7 @@ public class RevoluteJoint : Sample
     private float m_motorTorque;
     private float m_hertz;
     private float m_dampingRatio;
+    private float m_maxSpringTorque;
     private float m_targetDegrees;
     private bool m_enableSpring;
     private bool m_enableMotor;
@@ -61,6 +62,7 @@ public class RevoluteJoint : Sample
         m_enableMotor = false;
         m_hertz = 2.0f;
         m_dampingRatio = 0.5f;
+        m_maxSpringTorque = 5000.0f;
         m_targetDegrees = 45.0f;
         m_motorSpeed = 1.0f;
         m_motorTorque = 1000.0f;
@@ -88,6 +90,7 @@ public class RevoluteJoint : Sample
             jointDef.enableSpring = m_enableSpring;
             jointDef.hertz = m_hertz;
             jointDef.dampingRatio = m_dampingRatio;
+            jointDef.maxSpringTorque = m_maxSpringTorque;
             jointDef.motorSpeed = m_motorSpeed;
             jointDef.maxMotorTorque = m_motorTorque;
             jointDef.enableMotor = m_enableMotor;
@@ -197,6 +200,11 @@ public class RevoluteJoint : Sample
                 b2Joint_WakeBodies(m_jointId1);
             }
 
+            if (ImGui.SliderFloat("Spring Torque", ref m_maxSpringTorque, 0.0f, 5000.0f, "%.0f"))
+            {
+                b2RevoluteJoint_SetMaxSpringTorque(m_jointId1, m_maxSpringTorque);
+                b2Joint_WakeBodies(m_jointId1);
+            }
 
             if (ImGui.SliderFloat("Degrees", ref m_targetDegrees, -180.0f, 180.0f, "%.0f"))
             {

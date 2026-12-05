@@ -78,7 +78,7 @@ namespace Box2D.NET
     /// - this function must be thread-safe
     /// - this is only called if one of the two shapes has enabled custom filtering
     /// - this may be called for awake dynamic bodies and sensors
-    /// Return false if you want to disable the collision
+    /// @return false if you want to disable the collision
     /// @see b2ShapeDef
     /// @warning Do not attempt to modify the world inside this callback
     /// @ingroup world
@@ -112,7 +112,7 @@ namespace Box2D.NET
     /// - this is only called if the shape has enabled pre-solve events
     /// - this is called only for awake dynamic bodies
     /// - this is not called for sensors
-    /// Return false if you want to disable the time of impact event.
+    /// @return false if you want to disable the time of impact event.
     /// @warning Do not attempt to modify the world inside this callback
     /// @ingroup world
     /// </summary>

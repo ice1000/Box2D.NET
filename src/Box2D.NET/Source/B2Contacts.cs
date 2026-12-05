@@ -533,8 +533,12 @@ namespace Box2D.NET
             for (int i = 0; i < local.pointCount; ++i)
             {
                 ref B2ManifoldPoint mp = ref contactSim.manifold.points[i];
-                mp.anchorA = b2RotateVector(transformA.q, local.points[i].point);
-                mp.anchorB = b2Add(mp.anchorA, originDelta);
+                Vector2 anchorA = b2RotateVector(transformA.q, local.points[i].point);
+
+                // Convert anchors to be relative to the center of mass. Pre-solve sees these anchors.
+                mp.anchorA = b2Sub(anchorA, centerOffsetA);
+                mp.anchorB = b2Sub(b2Add(anchorA, originDelta), centerOffsetB);
+
                 mp.separation = local.points[i].separation;
                 mp.id = local.points[i].id;
             }
@@ -616,10 +620,6 @@ namespace Box2D.NET
                 for (int i = 0; i < pointCount; ++i)
                 {
                     ref B2ManifoldPoint mp2 = ref contactSim.manifold.points[i];
-
-                    // shift anchors to be center of mass relative
-                    mp2.anchorA = b2Sub(mp2.anchorA, centerOffsetA);
-                    mp2.anchorB = b2Sub(mp2.anchorB, centerOffsetB);
 
                     mp2.normalImpulse = 0.0f;
                     mp2.tangentImpulse = 0.0f;

@@ -23,7 +23,7 @@ namespace Box2D.NET
         /// Get the current version of Box2D
         /// </summary>
         public const int B2_VERSION_MAJOR = 3;
-        public const int B2_VERSION_MINOR = 2;
+        public const int B2_VERSION_MINOR = 3;
         public const int B2_VERSION_REVISION = 0;
 
         public static B2Version b2GetVersion()

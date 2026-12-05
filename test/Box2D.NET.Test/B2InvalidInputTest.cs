@@ -311,6 +311,7 @@ public class B2InvalidInputTest
             Rejects(() => b2RevoluteJoint_SetLimits(jointId, -1.0f, bad), "b2RevoluteJoint_SetLimits upper");
             Rejects(() => b2RevoluteJoint_SetTargetMotorSpeed(jointId, bad), "b2RevoluteJoint_SetMotorSpeed");
             Rejects(() => b2RevoluteJoint_SetMaxMotorTorque(jointId, bad), "b2RevoluteJoint_SetMaxMotorTorque");
+            Rejects(() => b2RevoluteJoint_SetMaxSpringTorque(jointId, bad), "b2RevoluteJoint_SetMaxSpringTorque");
         }
 
         Accepts(() => b2RevoluteJoint_SetTargetMotorSpeed(jointId, 2.0f), "b2RevoluteJoint_SetMotorSpeed");
@@ -390,6 +391,9 @@ public class B2InvalidInputTest
             badJointDef.@base.bodyIdA = bodyId;
             badJointDef.@base.bodyIdB = b2CreateBody(worldId, bodyDef);
             badJointDef.hertz = bad;
+            Assert.That(b2Joint_IsValid(b2CreateRevoluteJoint(worldId, badJointDef)), Is.False);
+            badJointDef.hertz = 0.0f;
+            badJointDef.maxSpringTorque = bad;
             Assert.That(b2Joint_IsValid(b2CreateRevoluteJoint(worldId, badJointDef)), Is.False);
 
             B2ExplosionDef badExplosionDef = b2DefaultExplosionDef();

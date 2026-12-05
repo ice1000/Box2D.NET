@@ -38,6 +38,11 @@ namespace Box2D.NET
         public float dampingRatio;
 
         /// <summary>
+        /// The maximum spring torque, typically in newton-meters.
+        /// </summary>
+        public float maxSpringTorque;
+
+        /// <summary>
         /// A flag to enable joint limits
         /// </summary>
         public bool enableLimit;

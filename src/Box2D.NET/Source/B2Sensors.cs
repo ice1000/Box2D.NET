@@ -11,6 +11,7 @@ using static Box2D.NET.B2Constants;
 using static Box2D.NET.B2Contacts;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Shapes;
+using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Distances;
 using static Box2D.NET.B2BitSets;
@@ -71,7 +72,7 @@ namespace Box2D.NET
             }
 
             // Check filter
-            if (b2ShouldShapesCollide(sensorShape.filter, otherShape.filter) == false)
+            if (b2ShouldFiltersCollide(sensorShape.filter, otherShape.filter) == false)
             {
                 return true;
             }

@@ -34,6 +34,9 @@ namespace Box2D.NET
 
         /// <summary>
         /// The initial linear velocity of the body's origin. Usually in meters per second.
+        /// @warning When shapes are added the center of mass may be offset from the body origin. The center of mass
+        /// velocity is calculated to keep the body origin velocity fixed at this value. They will differ if the body has
+        /// non-zero angular velocity.
         /// </summary>
         public Vector2 linearVelocity;
 

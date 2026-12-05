@@ -18,6 +18,7 @@ using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2AABBs;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2Shapes;
+using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
@@ -221,7 +222,7 @@ namespace Box2D.NET
 
 
             // Skip filtered shapes
-            bool canCollide = b2ShouldShapesCollide(fastShape.filter, shape.filter);
+            bool canCollide = b2ShouldFiltersCollide(fastShape.filter, shape.filter);
             if (canCollide == false)
             {
                 return true;

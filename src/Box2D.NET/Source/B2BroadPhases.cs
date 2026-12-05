@@ -16,6 +16,7 @@ using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2ArenaAllocators;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Shapes;
+using static Box2D.NET.B2Types;
 using static Box2D.NET.B2ParallelFors;
 using static Box2D.NET.B2Profiling;
 
@@ -216,7 +217,7 @@ namespace Box2D.NET
                     continue;
                 }
 
-                if (b2ShouldShapesCollide(shapeA.filter, shapeB.filter) == false)
+                if (b2ShouldFiltersCollide(shapeA.filter, shapeB.filter) == false)
                 {
                     continue;
                 }

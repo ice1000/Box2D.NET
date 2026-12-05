@@ -4,6 +4,7 @@
 
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using static Box2D.NET.B2Constants;
 using static Box2D.NET.B2Cores;
 using static Box2D.NET.B2Diagnostics;
@@ -67,6 +68,21 @@ namespace Box2D.NET
         {
             B2Filter filter = new B2Filter(B2_DEFAULT_CATEGORY_BITS, B2_DEFAULT_MASK_BITS, 0);
             return filter;
+        }
+
+        /// <summary>
+        /// Should two shapes collide based on their filters?
+        /// @ingroup shape
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool b2ShouldFiltersCollide(in B2Filter filterA, in B2Filter filterB)
+        {
+            if (filterA.groupIndex == filterB.groupIndex && filterA.groupIndex != 0)
+            {
+                return filterA.groupIndex > 0;
+            }
+
+            return (filterA.maskBits & filterB.categoryBits) != 0 && (filterA.categoryBits & filterB.maskBits) != 0;
         }
 
         /// <summary>

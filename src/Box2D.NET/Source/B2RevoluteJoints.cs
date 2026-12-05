@@ -220,6 +220,26 @@ namespace Box2D.NET
         }
 
         /// <summary>
+        /// Set the revolute joint maximum spring torque, usually in newton-meters
+        /// </summary>
+        public static void b2RevoluteJoint_SetMaxSpringTorque(B2JointId jointId, float torque)
+        {
+            if (B2_CHECK_INPUT(b2IsValidFloat(torque)) == false) return;
+
+            B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
+            joint.uj.revoluteJoint.maxSpringTorque = b2MaxFloat(0.0f, torque);
+        }
+
+        /// <summary>
+        /// Get the revolute joint maximum spring torque, usually in newton-meters
+        /// </summary>
+        public static float b2RevoluteJoint_GetMaxSpringTorque(B2JointId jointId)
+        {
+            B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
+            return joint.uj.revoluteJoint.maxSpringTorque;
+        }
+
+        /// <summary>
         /// Get the revolute joint current angle in radians relative to the reference angle
         /// @see b2RevoluteJointDef::referenceAngle
         /// </summary>
@@ -272,7 +292,7 @@ namespace Box2D.NET
         internal static float b2GetRevoluteJointTorque(B2World world, B2JointSim @base)
         {
             ref readonly B2RevoluteJoint revolute = ref @base.uj.revoluteJoint;
-            float torque = world.inv_h * (revolute.motorImpulse + revolute.lowerImpulse - revolute.upperImpulse);
+            float torque = world.inv_h * (revolute.springImpulse + revolute.motorImpulse + revolute.lowerImpulse - revolute.upperImpulse);
             return torque;
         }
 
@@ -339,6 +359,14 @@ namespace Box2D.NET
                 joint.motorImpulse = 0.0f;
                 joint.lowerImpulse = 0.0f;
                 joint.upperImpulse = 0.0f;
+            }
+            else
+            {
+                float maxSpringImpulse = context.h * joint.maxSpringTorque;
+                joint.springImpulse = b2ClampFloat(joint.springImpulse, -maxSpringImpulse, maxSpringImpulse);
+
+                float maxMotorImpulse = context.h * joint.maxMotorTorque;
+                joint.motorImpulse = b2ClampFloat(joint.motorImpulse, -maxMotorImpulse, maxMotorImpulse);
             }
         }
 
@@ -425,8 +453,16 @@ namespace Box2D.NET
                 float impulseScale = joint.springSoftness.impulseScale;
 
                 float Cdot = angularCdot;
-                float impulse = -massScale * joint.axialMass * (Cdot + bias) - impulseScale * joint.springImpulse;
-                joint.springImpulse += impulse;
+                float maxImpulse = context.h * joint.maxSpringTorque;
+                float oldImpulse = joint.springImpulse;
+                float impulse = -massScale * joint.axialMass * (Cdot + bias) - impulseScale * oldImpulse;
+                float newImpulse = oldImpulse + impulse;
+                if (newImpulse < -maxImpulse || maxImpulse < newImpulse)
+                {
+                    newImpulse = b2ClampFloat(newImpulse, -maxImpulse, maxImpulse);
+                    impulse = newImpulse - oldImpulse;
+                }
+                joint.springImpulse = newImpulse;
 
                 angularCdot += k * impulse;
                 axialImpulse += impulse;

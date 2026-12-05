@@ -318,8 +318,8 @@ namespace Box2D.NET
         }
 
         /// <summary>
-        /// This writes only the velocities back to the solver bodies (plus the unchanged flags in the same 16 bytes),
-        /// like the 4-wide solver. The C AVX2 version transposes and stores all 32 bytes.
+        /// This writes back only the velocities (and the unchanged flags). The contact solver does not modify dp and dq,
+        /// so only the low 16 bytes of each B2BodyState are stored.
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void b2ScatterBodies(Span<B2BodyState> states, ReadOnlySpan<int> indices, ref BodyStateW simdBody)
@@ -329,11 +329,11 @@ namespace Box2D.NET
             Vector256<float> t2 = Avx.UnpackLow(simdBody.w, simdBody.flags);
             Vector256<float> t3 = Avx.UnpackHigh(simdBody.w, simdBody.flags);
 
-            // 128-bit lane 0 of ttk holds (v.x, v.y, w, flags) of body k, lane 1 holds body k + 4
-            Vector256<float> tt0 = Avx.Shuffle(t0, t2, SHUFFLE_1010);
-            Vector256<float> tt1 = Avx.Shuffle(t0, t2, SHUFFLE_3232);
-            Vector256<float> tt2 = Avx.Shuffle(t1, t3, SHUFFLE_1010);
-            Vector256<float> tt3 = Avx.Shuffle(t1, t3, SHUFFLE_3232);
+            // [body0 | body4], [body1 | body5], [body2 | body6], [body3 | body7]
+            Vector256<float> b04 = Avx.Shuffle(t0, t2, SHUFFLE_1010);
+            Vector256<float> b15 = Avx.Shuffle(t0, t2, SHUFFLE_3232);
+            Vector256<float> b26 = Avx.Shuffle(t1, t3, SHUFFLE_1010);
+            Vector256<float> b37 = Avx.Shuffle(t1, t3, SHUFFLE_3232);
 
             // I don't use any dummy body in the body array because this will lead to multithreaded sharing and the
             // associated cache flushing.
@@ -344,14 +344,61 @@ namespace Box2D.NET
 
             ref B2BodyState s0 = ref MemoryMarshal.GetReference(states);
             int count = states.Length;
-            b2StoreBody(ref s0, count, dynamicMask, 0, indices, tt0.GetLower());
-            b2StoreBody(ref s0, count, dynamicMask, 1, indices, tt1.GetLower());
-            b2StoreBody(ref s0, count, dynamicMask, 2, indices, tt2.GetLower());
-            b2StoreBody(ref s0, count, dynamicMask, 3, indices, tt3.GetLower());
-            b2StoreBody(ref s0, count, dynamicMask, 4, indices, tt0.GetUpper());
-            b2StoreBody(ref s0, count, dynamicMask, 5, indices, tt1.GetUpper());
-            b2StoreBody(ref s0, count, dynamicMask, 6, indices, tt2.GetUpper());
-            b2StoreBody(ref s0, count, dynamicMask, 7, indices, tt3.GetUpper());
+            b2StoreBody(ref s0, count, dynamicMask, 0, indices, b04.GetLower());
+            b2StoreBody(ref s0, count, dynamicMask, 1, indices, b15.GetLower());
+            b2StoreBody(ref s0, count, dynamicMask, 2, indices, b26.GetLower());
+            b2StoreBody(ref s0, count, dynamicMask, 3, indices, b37.GetLower());
+            b2StoreBody(ref s0, count, dynamicMask, 4, indices, b04.GetUpper());
+            b2StoreBody(ref s0, count, dynamicMask, 5, indices, b15.GetUpper());
+            b2StoreBody(ref s0, count, dynamicMask, 6, indices, b26.GetUpper());
+            b2StoreBody(ref s0, count, dynamicMask, 7, indices, b37.GetUpper());
+        }
+
+        /// <summary>
+        /// Velocity part of a body state, 16 bytes: (v.x, v.y, w, flags). Zero for the null body,
+        /// which matches the velocity part of b2_identityBodyState.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector128<float> b2LoadVelocity(ReadOnlySpan<B2BodyState> states, int index)
+        {
+            // zero means null
+            int i = index - 1;
+            if (i == B2_NULL_INDEX)
+            {
+                return Vector128<float>.Zero;
+            }
+
+            return Unsafe.ReadUnaligned<Vector128<float>>(ref Unsafe.As<B2BodyState, byte>(ref Unsafe.AsRef(in states[i])));
+        }
+
+        /// <summary>
+        /// Gather only the velocities and flags (low 16 bytes of B2BodyState). Used where dp and dq are not needed.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static BodyStateW b2GatherVelocities(ReadOnlySpan<B2BodyState> states, ReadOnlySpan<int> indices)
+        {
+            Vector256<float> b04 = Vector256.Create(b2LoadVelocity(states, indices[0]), b2LoadVelocity(states, indices[4]));
+            Vector256<float> b15 = Vector256.Create(b2LoadVelocity(states, indices[1]), b2LoadVelocity(states, indices[5]));
+            Vector256<float> b26 = Vector256.Create(b2LoadVelocity(states, indices[2]), b2LoadVelocity(states, indices[6]));
+            Vector256<float> b37 = Vector256.Create(b2LoadVelocity(states, indices[3]), b2LoadVelocity(states, indices[7]));
+
+            // 4x4 transpose within each 128-bit lane
+            Vector256<float> t0 = Avx.UnpackLow(b04, b15); // vx0 vx1 vy0 vy1
+            Vector256<float> t1 = Avx.UnpackHigh(b04, b15); // w0 w1 f0 f1
+            Vector256<float> t2 = Avx.UnpackLow(b26, b37); // vx2 vx3 vy2 vy3
+            Vector256<float> t3 = Avx.UnpackHigh(b26, b37); // w2 w3 f2 f3
+
+            BodyStateW simdBody;
+            simdBody.v.X = Avx.Shuffle(t0, t2, SHUFFLE_1010);
+            simdBody.v.Y = Avx.Shuffle(t0, t2, SHUFFLE_3232);
+            simdBody.w = Avx.Shuffle(t1, t3, SHUFFLE_1010);
+            // raw flag bits, never used as numbers
+            simdBody.flags = Avx.Shuffle(t1, t3, SHUFFLE_3232);
+            simdBody.dp.X = Vector256<float>.Zero;
+            simdBody.dp.Y = Vector256<float>.Zero;
+            simdBody.dq.C = Vector256.Create(1.0f);
+            simdBody.dq.S = Vector256<float>.Zero;
+            return simdBody;
         }
 
         private static readonly B2ContactSim b2_zeroContactSim = new B2ContactSim();
@@ -634,8 +681,17 @@ namespace Box2D.NET
             for (int i = block.startIndex; i < block.startIndex + block.count; ++i)
             {
                 ref ConstraintW c = ref constraints[i];
-                BodyStateW bA = b2GatherBodies(states, c.indexA.AsSpan());
-                BodyStateW bB = b2GatherBodies(states, c.indexB.AsSpan());
+
+                if (i + 1 < block.startIndex + block.count)
+                {
+                    ref ConstraintW next = ref constraints[i + 1];
+                    b2PrefetchBodies(states, next.indexA.AsSpan());
+                    b2PrefetchBodies(states, next.indexB.AsSpan());
+                }
+
+                // Warm starting only needs the velocities
+                BodyStateW bA = b2GatherVelocities(states, c.indexA.AsSpan());
+                BodyStateW bB = b2GatherVelocities(states, c.indexB.AsSpan());
 
                 Vector256<float> tangentX = c.normal.Y;
                 Vector256<float> tangentY = b2SubW(b2ZeroW(), c.normal.X);

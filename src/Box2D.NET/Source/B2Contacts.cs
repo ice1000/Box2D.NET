@@ -332,6 +332,11 @@ namespace Box2D.NET
             {
                 contactSim.simFlags |= (uint)B2ContactFlags.b2_simEnablePreSolveEvents;
             }
+
+            if (shapeA.type == B2ShapeType.b2_chainSegmentShape || shapeB.type == B2ShapeType.b2_chainSegmentShape)
+            {
+                contactSim.simFlags |= (uint)B2ContactFlags.b2_simChainSegment;
+            }
         }
 
         /// <summary>

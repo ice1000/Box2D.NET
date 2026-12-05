@@ -72,5 +72,10 @@ namespace Box2D.NET
         /// Did a body on this contact have a time of impact event?
         /// </summary>
         b2_simHadTimeOfImpact = 0x00800000,
+
+        /// <summary>
+        /// One of the shapes is a chain segment.
+        /// </summary>
+        b2_simChainSegment = 0x01000000,
     }
 }

@@ -532,6 +532,15 @@ namespace Box2D.NET
             for (int i = block.startIndex; i < block.startIndex + block.count; ++i)
             {
                 ref B2ContactConstraintWide c = ref constraints[i];
+
+                if (i + 1 < block.startIndex + block.count)
+                {
+                    ref B2ContactConstraintWide next = ref constraints[i + 1];
+                    b2PrefetchBodies(states, next.indexA.AsSpan());
+                    b2PrefetchBodies(states, next.indexB.AsSpan());
+                }
+
+                // Other SIMD widths gather the full body state
                 B2BodyStateW bA = b2GatherBodies(states, c.indexA.AsSpan());
                 B2BodyStateW bB = b2GatherBodies(states, c.indexB.AsSpan());
 

@@ -552,9 +552,11 @@ namespace Box2D.NET
 
                     bool wasTouching = 0 != (contactSim.simFlags & (uint)B2ContactFlags.b2_simTouchingFlag);
 
-                    // Update contact respecting shape/body order (A,B)
+                    // Use these encoded body sim indices to avoid cache misses.
                     int encodedA = contactSim.encodedBodySimA;
                     int encodedB = contactSim.encodedBodySimB;
+
+                    // These only load the body id from the shape if the body is sleeping.
                     B2BodySim bodySimA = b2ResolveContactBodySim(world, awakeSims, staticSims, encodedA, shapeA.bodyId);
                     B2BodySim bodySimB = b2ResolveContactBodySim(world, awakeSims, staticSims, encodedB, shapeB.bodyId);
                     B2WorldTransform transformA = bodySimA.transform;
@@ -580,8 +582,9 @@ namespace Box2D.NET
                     // This is inspired by persistent contact manifolds used in some physics engines, such as PhysX.
                     // However, this allows larger relative motion and has fewer tuning parameters (just one).
 
-                    // It is risky to recycle non-touching chain segment contact.
-                    bool chainSegment = shapeA.type == B2ShapeType.b2_chainSegmentShape || shapeB.type == B2ShapeType.b2_chainSegmentShape;
+                    // It is risky to recycle non-touching chain segment contact. Use a cached flag to avoid
+                    // touching the shape data.
+                    bool chainSegment = (contactSim.simFlags & (uint)B2ContactFlags.b2_simChainSegment) != 0;
 
                     if ((hadTimeOfImpact == false || wasTouching) && (chainSegment == false || wasTouching) && recycleDistance > 0.0f &&
                         0 != (contactSim.simFlags & (uint)B2ContactFlags.b2_simRelativeTransformValid) &&

@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: MIT
 
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
+using static Box2D.NET.B2Constants;
 using static Box2D.NET.B2Cores;
 
 namespace Box2D.NET
@@ -20,6 +23,29 @@ namespace Box2D.NET
     /// </summary>
     internal abstract class B2ContactSolverWide
     {
+        /// <summary>
+        /// Prefetch the body states of a wide constraint. The indices are base 1, zero means null.
+        /// Only a hint, so the array is not pinned: a stale address after a GC move is harmless.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        protected static unsafe void b2PrefetchBodies(B2BodyState[] states, ReadOnlySpan<int> indices)
+        {
+            if (Sse.IsSupported == false)
+            {
+                return;
+            }
+
+            ref B2BodyState s0 = ref MemoryMarshal.GetArrayDataReference(states);
+            for (int k = 0; k < indices.Length; ++k)
+            {
+                int i = indices[k] - 1;
+                if (i != B2_NULL_INDEX)
+                {
+                    Sse.Prefetch0(Unsafe.AsPointer(ref Unsafe.Add(ref s0, i)));
+                }
+            }
+        }
+
         /// <summary>
         /// Number of contacts per wide constraint (4 or 8)
         /// </summary>

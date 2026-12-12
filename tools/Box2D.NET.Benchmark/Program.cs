@@ -255,6 +255,8 @@ namespace Box2D.NET.PhysicsBenchmark
                     (state, worldId, stepCount) => StepSpinner((SpinnerData)state, worldId, stepCount), 500),
                 new Benchmark("tumbler", CreateStateless(CreateTumbler), null, 750),
                 new Benchmark("washer", CreateStateless(CreateWasher), null, 500),
+                new Benchmark("buoyancy", worldId => CreateBuoyancy(worldId),
+                    (state, worldId, stepCount) => StepBuoyancy((BuoyancyData)state, worldId, stepCount), 600),
             };
         }
 

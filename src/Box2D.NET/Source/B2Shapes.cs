@@ -2222,9 +2222,10 @@ namespace Box2D.NET
         // https://en.wikipedia.org/wiki/Lift_(force)
 
         /// <summary>
-        /// Apply a wind force to the body for this shape using the density of air. This considers
-        /// the projected area of the shape in the wind direction. This also considers
-        /// the relative velocity of the shape.
+        /// Apply a wind force to the body for this shape using the density of air. This considers the
+        /// projected area of the shape in the wind direction. This also considers the relative velocity of
+        /// the shape. This function returns early if the world has not been stepped or it has been
+        /// stepped with a zero time step. The wind is clamped internally for stability.
         /// @param shapeId the shape id
         /// @param wind the wind velocity in world space
         /// @param drag the drag coefficient, the force that opposes the relative velocity
@@ -2238,7 +2239,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(lift)) == false) return;
 
             B2World world = b2GetWorld(shapeId.world0);
-            if (world == null)
+
+            // Don't apply a force if there is a zero time step. This may delay the force for one time step.
+            if (world == null || world.inv_dt == 0.0f)
             {
                 return;
             }
@@ -2253,7 +2256,7 @@ namespace Box2D.NET
 
             B2Body body = b2Array_Get(ref world.bodies, shape.bodyId);
 
-            if (body.type != B2BodyType.b2_dynamicBody)
+            if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
             {
                 return;
             }
@@ -2281,6 +2284,13 @@ namespace Box2D.NET
             // In 2D I'm assuming unit depth
             float airDensity = 1.2250f / (volumeUnits);
 
+            Vector2 centroid = shape.localCentroid;
+            Vector2 lever = b2RotateVector(transform.q, b2Sub(centroid, sim.localCenter));
+            Vector2 shapeVelocity = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, lever));
+            Vector2 relativeVelocity = b2MulSub(wind, drag, shapeVelocity);
+            float speed = 0.0f;
+            Vector2 direction = b2GetLengthAndNormalize(ref speed, relativeVelocity);
+
             Vector2 force = new Vector2();
             float torque = 0.0f;
 
@@ -2289,12 +2299,6 @@ namespace Box2D.NET
                 case B2ShapeType.b2_circleShape:
                 {
                     float radius = shape.us.circle.radius;
-                    Vector2 centroid = shape.localCentroid;
-                    Vector2 lever = b2RotateVector(transform.q, b2Sub(centroid, sim.localCenter));
-                    Vector2 shapeVelocity = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, lever));
-                    Vector2 relativeVelocity = b2MulSub(wind, drag, shapeVelocity);
-                    float speed = 0.0f;
-                    Vector2 direction = b2GetLengthAndNormalize(ref speed, relativeVelocity);
                     float projectedArea = 2.0f * radius;
                     force = b2MulSV(0.5f * airDensity * projectedArea * speed * speed, direction);
                     torque = b2Cross(lever, force);
@@ -2303,14 +2307,6 @@ namespace Box2D.NET
 
                 case B2ShapeType.b2_capsuleShape:
                 {
-                    Vector2 centroid = shape.localCentroid;
-                    Vector2 lever = b2RotateVector(transform.q, b2Sub(centroid, sim.localCenter));
-                    Vector2 shapeVelocity = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, lever));
-                    Vector2 relativeVelocity = b2MulSub(wind, drag, shapeVelocity);
-                    float speed = 0.0f;
-                    ;
-                    Vector2 direction = b2GetLengthAndNormalize(ref speed, relativeVelocity);
-
                     Vector2 d = b2Sub(shape.us.capsule.center2, shape.us.capsule.center1);
                     d = b2RotateVector(transform.q, d);
 
@@ -2334,13 +2330,6 @@ namespace Box2D.NET
 
                 case B2ShapeType.b2_polygonShape:
                 {
-                    Vector2 centroid = shape.localCentroid;
-                    Vector2 lever = b2RotateVector(transform.q, b2Sub(centroid, sim.localCenter));
-                    Vector2 shapeVelocity = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, lever));
-                    Vector2 relativeVelocity = b2MulSub(wind, drag, shapeVelocity);
-                    float speed = 0.0f;
-                    Vector2 direction = b2GetLengthAndNormalize(ref speed, relativeVelocity);
-
                     // polygon radius is ignored for simplicity
                     int count = shape.us.polygon.count;
                     Span<Vector2> vertices = shape.us.polygon.vertices.AsSpan();
@@ -2381,6 +2370,434 @@ namespace Box2D.NET
                 default:
                     break;
             }
+
+            // Clamp wind for stability. Don't let it stop the velocity in one step.
+            if (drag > 0.0f && speed > 0.0f)
+            {
+                float k = sim.invMass + sim.invInertia * b2LengthSquared(lever);
+                float push = drag * k * b2Dot(force, direction);
+                float limit = speed * world.inv_dt;
+                if (push > limit)
+                {
+                    float scale = limit / push;
+                    force = b2MulSV(scale, force);
+                    torque *= scale;
+                }
+            }
+
+            sim.force = b2Add(sim.force, force);
+            sim.torque += torque;
+        }
+
+        public const int B2_BUOYANCY_ARC_COUNT = 16;
+        public const int B2_BUOYANCY_MAX_POINTS = 64;
+
+        // Rotations by k * pi / 16
+        private static readonly B2Rot[] b2_arcRotations = new B2Rot[B2_BUOYANCY_ARC_COUNT + 1]
+        {
+            new B2Rot(1.000000000f, 0.000000000f), new B2Rot(0.980785280f, 0.195090322f), new B2Rot(0.923879533f, 0.382683432f),
+            new B2Rot(0.831469612f, 0.555570233f), new B2Rot(0.707106781f, 0.707106781f), new B2Rot(0.555570233f, 0.831469612f),
+            new B2Rot(0.382683432f, 0.923879533f), new B2Rot(0.195090322f, 0.980785280f), new B2Rot(0.000000000f, 1.000000000f),
+            new B2Rot(-0.195090322f, 0.980785280f), new B2Rot(-0.382683432f, 0.923879533f), new B2Rot(-0.555570233f, 0.831469612f),
+            new B2Rot(-0.707106781f, 0.707106781f), new B2Rot(-0.831469612f, 0.555570233f), new B2Rot(-0.923879533f, 0.382683432f),
+            new B2Rot(-0.980785280f, 0.195090322f), new B2Rot(-1.000000000f, 0.000000000f),
+        };
+
+        // Approximate a rounded shape as a polygon.
+        private static int b2MakeRoundedOutline(Span<Vector2> points, ReadOnlySpan<Vector2> vertices, ReadOnlySpan<Vector2> normals, int count, float radius)
+        {
+            // Sine of a quarter step, drops a direction that nearly lands on the end normal
+            const float minSine = 0.049067674f;
+
+            int pointCount = 0;
+            for (int i = 0; i < count; ++i)
+            {
+                Vector2 v = vertices[i];
+                Vector2 n1 = normals[i == 0 ? count - 1 : i - 1];
+                Vector2 n2 = normals[i];
+
+                points[pointCount++] = b2MulAdd(v, radius, n1);
+
+                for (int k = 1; k < B2_BUOYANCY_ARC_COUNT; ++k)
+                {
+                    Vector2 n = b2RotateVector(b2_arcRotations[k], n1);
+                    if (b2Cross(n, n2) <= minSine)
+                    {
+                        break;
+                    }
+
+                    points[pointCount++] = b2MulAdd(v, radius, n);
+                }
+
+                points[pointCount++] = b2MulAdd(v, radius, n2);
+                B2_ASSERT(pointCount <= B2_BUOYANCY_MAX_POINTS);
+            }
+
+            return pointCount;
+        }
+
+        // Clip a polygon against a plane and compute the mass properties of the portion below the surface.
+        private static B2MassData b2ComputeSubmergedPolygon(ReadOnlySpan<Vector2> points, int count, B2Plane plane)
+        {
+            Span<Vector2> clipped = stackalloc Vector2[B2_BUOYANCY_MAX_POINTS + 1];
+            int clippedCount = 0;
+
+            // One clip edge of Sutherland-Hodgman
+            // https://en.wikipedia.org/wiki/Sutherland%E2%80%93Hodgman_algorithm
+            Vector2 p1 = points[count - 1];
+            float s1 = b2PlaneSeparation(plane, p1);
+            for (int i = 0; i < count; ++i)
+            {
+                Vector2 p2 = points[i];
+                float s2 = b2PlaneSeparation(plane, p2);
+
+                if ((s1 < 0.0f) != (s2 < 0.0f))
+                {
+                    float fraction = s1 / (s1 - s2);
+                    clipped[clippedCount++] = b2Lerp(p1, p2, fraction);
+                }
+
+                if (s2 < 0.0f)
+                {
+                    clipped[clippedCount++] = p2;
+                }
+
+                p1 = p2;
+                s1 = s2;
+            }
+
+            if (clippedCount < 3)
+            {
+                return new B2MassData();
+            }
+
+            return b2ComputeOutlineMass(clipped, clippedCount);
+        }
+
+        // Area, centroid, and rotational inertia about the centroid of a convex polygon. Area is returned as mass.
+        private static B2MassData b2ComputeOutlineMass(ReadOnlySpan<Vector2> points, int count)
+        {
+            B2MassData massData = new B2MassData();
+
+            // Triangle fan about the first vertex. Relative coordinates keep precision.
+            // https://en.wikipedia.org/wiki/Centroid#Of_a_polygon
+            // https://en.wikipedia.org/wiki/Second_moment_of_area#Any_polygon
+            // Polar inertia is Ix + Iy
+            // https://en.wikipedia.org/wiki/Perpendicular_axis_theorem
+            Vector2 origin = points[0];
+            float area = 0.0f;
+            Vector2 center = Vector2.Zero;
+            float inertia = 0.0f;
+
+            for (int i = 1; i < count - 1; ++i)
+            {
+                Vector2 e1 = b2Sub(points[i], origin);
+                Vector2 e2 = b2Sub(points[i + 1], origin);
+                float d = b2Cross(e1, e2);
+                float triangleArea = 0.5f * d;
+                area += triangleArea;
+                center = b2MulAdd(center, triangleArea / 3.0f, b2Add(e1, e2));
+
+                float intx2 = e1.X * e1.X + e2.X * e1.X + e2.X * e2.X;
+                float inty2 = e1.Y * e1.Y + e2.Y * e1.Y + e2.Y * e2.Y;
+                inertia += (0.25f / 3.0f) * d * (intx2 + inty2);
+            }
+
+            if (area <= 0.0f)
+            {
+                return massData;
+            }
+
+            // Shift inertia from the fan origin to the centroid
+            // https://en.wikipedia.org/wiki/Parallel_axis_theorem
+            center = b2MulSV(1.0f / area, center);
+            massData.mass = area;
+            massData.center = b2Add(origin, center);
+            massData.rotationalInertia = b2MaxFloat(0.0f, inertia - area * b2Dot(center, center));
+            return massData;
+        }
+
+        private static B2MassData b2ComputeSubmergedCircle(in B2Circle circle, B2Plane plane)
+        {
+            float radius = circle.radius;
+            float separation = b2PlaneSeparation(plane, circle.center);
+
+            B2MassData massData = new B2MassData();
+            if (separation >= radius || radius <= 0.0f)
+            {
+                return massData;
+            }
+
+            float rr = radius * radius;
+            if (separation <= -radius)
+            {
+                massData.mass = B2_PI * rr;
+                massData.center = circle.center;
+                massData.rotationalInertia = 0.5f * rr * massData.mass;
+                return massData;
+            }
+
+            // Circular segment below the surface, half angle measured from the downward normal
+            // https://en.wikipedia.org/wiki/Circular_segment
+            float cosine = separation / radius;
+            float sine = MathF.Sqrt(b2MaxFloat(0.0f, 1.0f - cosine * cosine));
+            float halfAngle = b2Atan2(sine, cosine);
+
+            float area = rr * (halfAngle - sine * cosine);
+            if (area <= 0.0f)
+            {
+                return massData;
+            }
+
+            // https://en.wikipedia.org/wiki/List_of_centroids
+            float centerDistance = (2.0f / 3.0f) * rr * radius * sine * sine * sine / area;
+
+            // Polar inertia about the circle center is the sector minus the triangle, then shifted to the centroid.
+            // The sector is Ix + Iy from the list. The triangle uses the polygon formula with one vertex at the center.
+            // https://en.wikipedia.org/wiki/List_of_second_moments_of_area
+            // https://en.wikipedia.org/wiki/Parallel_axis_theorem
+            float sectorInertia = 0.5f * halfAngle * rr * rr;
+            float triangleArea = rr * sine * cosine;
+            float triangleInertia = (triangleArea / 6.0f) * (2.0f * rr + rr * (cosine * cosine - sine * sine));
+            float inertia = sectorInertia - triangleInertia - area * centerDistance * centerDistance;
+
+            massData.mass = area;
+            massData.center = b2MulSub(circle.center, centerDistance, plane.normal);
+            massData.rotationalInertia = b2MaxFloat(0.0f, inertia);
+            return massData;
+        }
+
+        private static B2MassData b2ComputeSubmergedCapsule(in B2Capsule capsule, B2Plane plane)
+        {
+            float radius = capsule.radius;
+            float s1 = b2PlaneSeparation(plane, capsule.center1);
+            float s2 = b2PlaneSeparation(plane, capsule.center2);
+
+            if (b2MinFloat(s1, s2) >= radius)
+            {
+                return new B2MassData();
+            }
+
+            float length = 0.0f;
+            Vector2 axis = b2GetLengthAndNormalize(ref length, b2Sub(capsule.center2, capsule.center1));
+            if (length == 0.0f)
+            {
+                axis = new Vector2(1.0f, 0.0f);
+            }
+
+            float halfLength = 0.5f * length;
+            Vector2 center = b2Lerp(capsule.center1, capsule.center2, 0.5f);
+
+            if (b2MaxFloat(s1, s2) <= -radius)
+            {
+                // The tessellated capsule is a rectangle plus two halves of a regular 32-gon,
+                // so full submersion has a closed form that matches the clipped outline.
+                const float halfGonArea = 1.560722576f;
+                const float halfGonCentroid = 0.423048766f;
+                const float halfGonInertia = 0.775363147f;
+
+                float rr = radius * radius;
+                float rectangleArea = 4.0f * halfLength * radius;
+                float rectangleInertia = rectangleArea * (4.0f * halfLength * halfLength + 4.0f * rr) / 12.0f;
+
+                float halfArea = halfGonArea * rr;
+                float halfInertia = halfGonInertia * rr * rr +
+                                    halfArea * (halfLength * halfLength + 2.0f * halfLength * halfGonCentroid * radius);
+
+                B2MassData fullMassData;
+                fullMassData.mass = rectangleArea + 2.0f * halfArea;
+                fullMassData.center = center;
+                fullMassData.rotationalInertia = rectangleInertia + 2.0f * halfInertia;
+                return fullMassData;
+            }
+
+            // Outline in the capsule frame from the static table.
+            B2Rot q = new B2Rot(axis.X, axis.Y);
+            B2Plane capsulePlane = new B2Plane(
+                b2InvRotateVector(q, plane.normal),
+                plane.offset - b2Dot(plane.normal, center)
+            );
+
+            Span<Vector2> points = stackalloc Vector2[2 * (B2_BUOYANCY_ARC_COUNT + 1)];
+            for (int k = 0; k <= B2_BUOYANCY_ARC_COUNT; ++k)
+            {
+                B2Rot d = b2_arcRotations[k];
+                points[k] = new Vector2(halfLength + radius * d.s, -radius * d.c);
+                points[B2_BUOYANCY_ARC_COUNT + 1 + k] = new Vector2(-halfLength - radius * d.s, radius * d.c);
+            }
+
+            B2MassData massData = b2ComputeSubmergedPolygon(points, 2 * (B2_BUOYANCY_ARC_COUNT + 1), capsulePlane);
+            massData.center = b2Add(center, b2RotateVector(q, massData.center));
+            return massData;
+        }
+
+        private static B2MassData b2ComputeSubmergedRoundedPolygon(ref B2Polygon polygon, B2Plane plane)
+        {
+            int count = polygon.count;
+            ReadOnlySpan<Vector2> vertices = polygon.vertices.AsSpan();
+
+            float minSeparation = b2PlaneSeparation(plane, vertices[0]);
+            float maxSeparation = minSeparation;
+            for (int i = 1; i < count; ++i)
+            {
+                float separation = b2PlaneSeparation(plane, vertices[i]);
+                minSeparation = b2MinFloat(minSeparation, separation);
+                maxSeparation = b2MaxFloat(maxSeparation, separation);
+            }
+
+            float radius = polygon.radius;
+            if (minSeparation >= radius)
+            {
+                return new B2MassData();
+            }
+
+            if (radius == 0.0f)
+            {
+                if (maxSeparation <= 0.0f)
+                {
+                    return b2ComputeOutlineMass(vertices, count);
+                }
+
+                return b2ComputeSubmergedPolygon(vertices, count, plane);
+            }
+
+            Span<Vector2> points = stackalloc Vector2[B2_BUOYANCY_MAX_POINTS];
+            int pointCount = b2MakeRoundedOutline(points, vertices, polygon.normals.AsSpan(), count, radius);
+
+            if (maxSeparation <= -radius)
+            {
+                return b2ComputeOutlineMass(points, pointCount);
+            }
+
+            return b2ComputeSubmergedPolygon(points, pointCount, plane);
+        }
+
+        /// <summary>
+        /// Apply a buoyancy force to the body for this shape using the density of water. This function returns early if the
+        /// world has not been stepped or it has been stepped with a zero time step. The wind is clamped internally for
+        /// stability.
+        /// @param shapeId the shape id
+        /// @param waterNormal the unit normal of the water surface, pointing up out of the water.
+        /// @param waterPosition a world position on the water surface.
+        /// @param density the density of water, you can tweak this to make the shape porous.
+        /// @param waterVelocity the water velocity used to simulate a current.
+        /// @param linearDrag linear drag force coefficient, in units of 1/s.
+        /// @param angularDrag angular drag torque coefficient, in units of 1/s.
+        /// @param wake should this wake the body
+        /// </summary>
+        public static void b2Shape_ApplyBuoyancy(B2ShapeId shapeId, Vector2 waterNormal, B2Pos waterPosition, float density,
+            Vector2 waterVelocity, float linearDrag, float angularDrag, bool wake)
+        {
+            if (B2_CHECK_INPUT(b2IsValidVec2(waterNormal) && b2IsNormalized(waterNormal)) == false) return;
+            if (B2_CHECK_INPUT(b2IsValidPos(waterPosition)) == false) return;
+            if (B2_CHECK_INPUT(b2IsValidFloat(density) && density >= 0.0f) == false) return;
+            if (B2_CHECK_INPUT(b2IsValidVec2(waterVelocity)) == false) return;
+            if (B2_CHECK_INPUT(b2IsValidFloat(linearDrag) && linearDrag >= 0.0f) == false) return;
+            if (B2_CHECK_INPUT(b2IsValidFloat(angularDrag) && angularDrag >= 0.0f) == false) return;
+
+            B2World world = b2GetWorld(shapeId.world0);
+
+            // Don't apply a force if there is a zero time step. This may delay the force for one time step.
+            if (world == null || world.inv_dt == 0.0f)
+            {
+                return;
+            }
+
+            B2Shape shape = b2GetShape(world, shapeId);
+
+            B2ShapeType shapeType = shape.type;
+            if (shapeType != B2ShapeType.b2_circleShape && shapeType != B2ShapeType.b2_capsuleShape && shapeType != B2ShapeType.b2_polygonShape)
+            {
+                return;
+            }
+
+            B2Body body = b2Array_Get(ref world.bodies, shape.bodyId);
+
+            if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
+            {
+                return;
+            }
+
+            if (body.setIndex >= (int)B2SolverSetType.b2_firstSleepingSet && wake == false)
+            {
+                return;
+            }
+
+            B2WorldTransform transform = b2GetBodyTransformQuick(world, body);
+
+            B2Plane localPlane = new B2Plane(
+                b2InvRotateVector(transform.q, waterNormal),
+                b2Dot(waterNormal, b2SubPos(waterPosition, transform.p))
+            );
+
+            B2MassData submerged;
+            switch (shapeType)
+            {
+                case B2ShapeType.b2_circleShape:
+                    submerged = b2ComputeSubmergedCircle(shape.us.circle, localPlane);
+                    break;
+
+                case B2ShapeType.b2_capsuleShape:
+                    submerged = b2ComputeSubmergedCapsule(shape.us.capsule, localPlane);
+                    break;
+
+                default:
+                    submerged = b2ComputeSubmergedRoundedPolygon(ref shape.us.polygon, localPlane);
+                    break;
+            }
+
+            if (submerged.mass <= 0.0f)
+            {
+                return;
+            }
+
+            if (body.setIndex != (int)B2SolverSetType.b2_awakeSet)
+            {
+                b2WakeBody(world, body);
+            }
+
+            B2_ASSERT(body.setIndex == (int)B2SolverSetType.b2_awakeSet);
+
+            B2BodySim sim = b2GetBodySim(world, body);
+            ref B2BodyState state = ref b2GetBodyState(world, body, out _);
+
+            float displacedMass = density * submerged.mass;
+            Vector2 lever = b2RotateVector(transform.q, b2Sub(submerged.center, sim.localCenter));
+
+            // Weight of the displaced fluid acting at the center of buoyancy, the centroid of the submerged area
+            // https://en.wikipedia.org/wiki/Archimedes%27_principle
+            // https://en.wikipedia.org/wiki/Buoyancy
+            Vector2 buoyancyForce = b2MulSV(-displacedMass, world.gravity);
+
+            // Linear drag scaled by displaced mass.
+            // https://en.wikipedia.org/wiki/Drag_(physics)#Low_Reynolds_numbers:_Stokes'_drag
+            Vector2 pointVelocity = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, lever));
+            float linearDragCoefficient = linearDrag * displacedMass;
+            float angularDragCoefficient = angularDrag * density * submerged.rotationalInertia;
+
+            // Clamp the drag for stability. It should not bring velocity to zero in one step.
+            {
+                float leverSquared = b2LengthSquared(lever);
+                float k = sim.invMass + sim.invInertia * leverSquared;
+                if (k > 0.0f)
+                {
+                    linearDragCoefficient = b2MinFloat(linearDragCoefficient, world.inv_dt / k);
+                }
+
+                if (sim.invInertia > 0.0f)
+                {
+                    float maxAngular = world.inv_dt / sim.invInertia - linearDragCoefficient * leverSquared;
+                    angularDragCoefficient = b2MinFloat(angularDragCoefficient, b2MaxFloat(0.0f, maxAngular));
+                }
+            }
+
+            Vector2 dragForce = b2MulSV(linearDragCoefficient, b2Sub(waterVelocity, pointVelocity));
+
+            Vector2 force = b2Add(buoyancyForce, dragForce);
+            float torque = b2Cross(lever, force);
+
+            // Heuristic rotational damping using the inertia of the displaced fluid.
+            torque -= angularDragCoefficient * state.angularVelocity;
 
             sim.force = b2Add(sim.force, force);
             sim.torque += torque;

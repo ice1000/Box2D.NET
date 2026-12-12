@@ -2125,6 +2125,8 @@ public class B2WorldTest
         B2ShapeDef shapeDef = b2DefaultShapeDef();
         B2ShapeId shapeId = b2CreatePolygonShape(bodyId, shapeDef, box);
 
+        // Wind needs a prior step
+        b2World_Step(worldId, 1.0f / 60.0f, 4);
         Assert.That(b2Body_IsAwake(bodyId), Is.False);
 
         b2Shape_ApplyWind(shapeId, new Vector2(20.0f, 0.0f), 1.0f, 0.0f, false);
@@ -2136,6 +2138,259 @@ public class B2WorldTest
         b2World_Step(worldId, 1.0f / 60.0f, 4);
 
         Assert.That(b2Body_GetLinearVelocity(bodyId).X, Is.GreaterThan(0.0f));
+
+        b2DestroyWorld(worldId);
+    }
+
+    // Wind on a light body must not push it past the wind speed
+    [Test]
+    public void ShapeWindStabilityTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.gravity = Vector2Zero;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        bodyDef.linearDamping = 0.0f;
+        bodyDef.angularDamping = 0.0f;
+
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        shapeDef.density = 1.0f;
+
+        bodyDef.position = new B2Pos(0.0f, 0.0f);
+        B2BodyId circleBodyId = b2CreateBody(worldId, bodyDef);
+        B2Circle circle = new B2Circle(new Vector2(0.0f, 0.0f), 0.1f);
+        B2ShapeId circleShapeId = b2CreateCircleShape(circleBodyId, shapeDef, circle);
+
+        bodyDef.position = new B2Pos(0.0f, 2.0f);
+        B2BodyId boxBodyId = b2CreateBody(worldId, bodyDef);
+        B2Polygon box = b2MakeBox(0.025f, 0.125f);
+        B2ShapeId boxShapeId = b2CreatePolygonShape(boxBodyId, shapeDef, box);
+
+        // Wind needs a prior step
+        b2World_Step(worldId, 1.0f / 60.0f, 1);
+
+        Vector2 wind = new Vector2(20.0f, 0.0f);
+        for (int i = 0; i < 120; ++i)
+        {
+            b2Shape_ApplyWind(circleShapeId, wind, 1.0f, 0.0f, true);
+            b2Shape_ApplyWind(boxShapeId, wind, 1.0f, 0.0f, true);
+            b2World_Step(worldId, 1.0f / 60.0f, 1);
+
+            Vector2 circleVelocity = b2Body_GetLinearVelocity(circleBodyId);
+            Vector2 boxVelocity = b2Body_GetLinearVelocity(boxBodyId);
+            Assert.That(circleVelocity.X, Is.LessThanOrEqualTo(1.0001f * wind.X));
+            Assert.That(boxVelocity.X, Is.LessThanOrEqualTo(1.0001f * wind.X));
+            Assert.That(circleVelocity.Y, Is.EqualTo(0.0f).Within(0.001f));
+            Assert.That(boxVelocity.Y, Is.EqualTo(0.0f).Within(0.001f));
+        }
+
+        Assert.That(b2Body_GetLinearVelocity(circleBodyId).X, Is.GreaterThan(19.0f));
+        Assert.That(b2Body_GetLinearVelocity(boxBodyId).X, Is.GreaterThan(19.0f));
+
+        b2DestroyWorld(worldId);
+    }
+
+    // Half density bodies settle half submerged
+    [Test]
+    public void ShapeApplyBuoyancyTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        shapeDef.density = 1.0f;
+
+        bodyDef.position = new B2Pos(-4.0f, 2.0f);
+        B2BodyId circleBodyId = b2CreateBody(worldId, bodyDef);
+        B2Circle circle = new B2Circle(new Vector2(0.0f, 0.0f), 0.5f);
+        B2ShapeId circleShapeId = b2CreateCircleShape(circleBodyId, shapeDef, circle);
+
+        bodyDef.position = new B2Pos(0.0f, 2.0f);
+        B2BodyId boxBodyId = b2CreateBody(worldId, bodyDef);
+        B2Polygon box = b2MakeBox(1.0f, 0.5f);
+        B2ShapeId boxShapeId = b2CreatePolygonShape(boxBodyId, shapeDef, box);
+
+        bodyDef.position = new B2Pos(4.0f, 2.0f);
+        B2BodyId capsuleBodyId = b2CreateBody(worldId, bodyDef);
+        B2Capsule capsule = new B2Capsule(new Vector2(-0.5f, 0.0f), new Vector2(0.5f, 0.0f), 0.25f);
+        B2ShapeId capsuleShapeId = b2CreateCapsuleShape(capsuleBodyId, shapeDef, capsule);
+
+        bodyDef.position = new B2Pos(8.0f, 2.0f);
+        B2BodyId roundedBodyId = b2CreateBody(worldId, bodyDef);
+        B2Polygon roundedBox = b2MakeRoundedBox(0.5f, 0.25f, 0.25f);
+        B2ShapeId roundedShapeId = b2CreatePolygonShape(roundedBodyId, shapeDef, roundedBox);
+
+        Vector2 up = new Vector2(0.0f, 1.0f);
+        B2Pos waterPosition = new B2Pos(0.0f, 0.0f);
+        B2ShapeId[] shapeIds = { circleShapeId, boxShapeId, capsuleShapeId, roundedShapeId };
+        B2BodyId[] bodyIds = { circleBodyId, boxBodyId, capsuleBodyId, roundedBodyId };
+
+        for (int i = 0; i < 600; ++i)
+        {
+            for (int j = 0; j < 4; ++j)
+            {
+                b2Shape_ApplyBuoyancy(shapeIds[j], up, waterPosition, 2.0f, Vector2Zero, 2.0f, 1.0f, true);
+            }
+
+            b2World_Step(worldId, 1.0f / 60.0f, 4);
+        }
+
+        // Rounded polygon mass treats the corners as square, so that body is heavier than its true area
+        float trueArea = 1.0f * 0.5f + 2.0f * 0.25f * (1.0f + 0.5f) + B2_PI * 0.25f * 0.25f;
+        float roundedDepth = (b2Body_GetMass(roundedBodyId) / 2.0f - 0.5f * trueArea) / 1.5f;
+        float[] expectedHeights = { 0.0f, 0.0f, 0.0f, -roundedDepth };
+
+        for (int j = 0; j < 4; ++j)
+        {
+            B2Pos p = b2Body_GetPosition(bodyIds[j]);
+            Assert.That(p.Y - expectedHeights[j], Is.EqualTo(0.0f).Within(0.002f));
+            Assert.That(b2Length(b2Body_GetLinearVelocity(bodyIds[j])), Is.EqualTo(0.0f).Within(0.01f));
+        }
+
+        // Out of the water, a sleeping body stays asleep
+        b2Body_SetAwake(boxBodyId, false);
+        B2Pos lowPosition = new B2Pos(0.0f, -10.0f);
+        b2Shape_ApplyBuoyancy(boxShapeId, up, lowPosition, 2.0f, Vector2Zero, 2.0f, 1.0f, true);
+        Assert.That(b2Body_IsAwake(boxBodyId), Is.False);
+
+        b2Shape_ApplyBuoyancy(boxShapeId, up, waterPosition, 2.0f, Vector2Zero, 2.0f, 1.0f, false);
+        Assert.That(b2Body_IsAwake(boxBodyId), Is.False);
+
+        b2Shape_ApplyBuoyancy(boxShapeId, up, waterPosition, 2.0f, Vector2Zero, 2.0f, 1.0f, true);
+        Assert.That(b2Body_IsAwake(boxBodyId), Is.True);
+
+        // A disabled body is ignored rather than woken
+        b2Body_Disable(boxBodyId);
+        b2Shape_ApplyBuoyancy(boxShapeId, up, waterPosition, 2.0f, Vector2Zero, 2.0f, 1.0f, true);
+        b2Shape_ApplyWind(boxShapeId, new Vector2(10.0f, 0.0f), 1.0f, 1.0f, true);
+        Assert.That(b2Body_IsEnabled(boxBodyId), Is.False);
+
+        b2DestroyWorld(worldId);
+    }
+
+    // Drag on a body much lighter than the water it displaces must not overshoot
+    [Test]
+    public void ShapeBuoyancyDragStabilityTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.gravity = Vector2Zero;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        bodyDef.linearVelocity = new Vector2(5.0f, 0.0f);
+        bodyDef.angularVelocity = 10.0f;
+        bodyDef.linearDamping = 0.0f;
+        bodyDef.angularDamping = 0.0f;
+        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        shapeDef.density = 0.01f;
+        B2Polygon box = b2MakeBox(0.5f, 0.5f);
+        B2ShapeId shapeId = b2CreatePolygonShape(bodyId, shapeDef, box);
+
+        // Buoyancy needs a prior step
+        b2World_Step(worldId, 1.0f / 60.0f, 1);
+
+        Vector2 up = new Vector2(0.0f, 1.0f);
+        B2Pos waterPosition = new B2Pos(0.0f, 10.0f);
+
+        for (int i = 0; i < 120; ++i)
+        {
+            b2Shape_ApplyBuoyancy(shapeId, up, waterPosition, 2.0f, Vector2Zero, 5.0f, 5.0f, true);
+            b2World_Step(worldId, 1.0f / 60.0f, 1);
+
+            Assert.That(b2Length(b2Body_GetLinearVelocity(bodyId)), Is.LessThanOrEqualTo(5.0f));
+            Assert.That(b2AbsFloat(b2Body_GetAngularVelocity(bodyId)), Is.LessThanOrEqualTo(10.0f));
+        }
+
+        Assert.That(b2Length(b2Body_GetLinearVelocity(bodyId)), Is.EqualTo(0.0f).Within(0.001f));
+        Assert.That(b2Body_GetAngularVelocity(bodyId), Is.EqualTo(0.0f).Within(0.001f));
+
+        b2DestroyWorld(worldId);
+    }
+
+    // Buoyancy just past full submersion must match the clipped result just short of it
+    [Test]
+    public void ShapeBuoyancyContinuityTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        // Buoyancy needs a prior step
+        b2World_Step(worldId, 1.0f / 60.0f, 1);
+
+        B2Capsule capsule = new B2Capsule(new Vector2(-0.5f, 0.1f), new Vector2(0.4f, -0.2f), 0.3f);
+        B2Polygon roundedBox = b2MakeOffsetRoundedBox(0.6f, 0.2f, new Vector2(0.1f, 0.2f), b2MakeRot(0.4f), 0.15f);
+        B2Polygon box = b2MakeOffsetBox(0.6f, 0.2f, new Vector2(0.1f, 0.2f), b2MakeRot(0.4f));
+
+        for (int type = 0; type < 3; ++type)
+        {
+            float[] velocities = new float[2];
+            float[] angularDeltas = new float[2];
+            for (int pass = 0; pass < 2; ++pass)
+            {
+                B2BodyDef bodyDef = b2DefaultBodyDef();
+                bodyDef.type = B2BodyType.b2_dynamicBody;
+                bodyDef.gravityScale = 0.0f;
+                bodyDef.position = new B2Pos(3.0f * type, 0.0f);
+                bodyDef.rotation = b2MakeRot(0.7f);
+                bodyDef.angularVelocity = 2.0f;
+                B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+                B2ShapeDef shapeDef = b2DefaultShapeDef();
+                B2ShapeId shapeId;
+                if (type == 0)
+                {
+                    shapeId = b2CreateCapsuleShape(bodyId, shapeDef, capsule);
+                }
+                else if (type == 1)
+                {
+                    shapeId = b2CreatePolygonShape(bodyId, shapeDef, roundedBox);
+                }
+                else
+                {
+                    shapeId = b2CreatePolygonShape(bodyId, shapeDef, box);
+                }
+
+                B2Transform xf = new B2Transform(new Vector2(3.0f * type, 0.0f), b2MakeRot(0.7f));
+                float top;
+                if (type == 0)
+                {
+                    top = b2MaxFloat(b2TransformPoint(xf, capsule.center1).Y, b2TransformPoint(xf, capsule.center2).Y) +
+                          capsule.radius;
+                }
+                else
+                {
+                    B2Polygon polygon = type == 1 ? roundedBox : box;
+                    top = -float.MaxValue;
+                    for (int i = 0; i < polygon.count; ++i)
+                    {
+                        top = b2MaxFloat(top, b2TransformPoint(xf, polygon.vertices[i]).Y);
+                    }
+
+                    top += polygon.radius;
+                }
+
+                float offset = pass == 0 ? top + 0.01f : top - 0.0001f;
+                B2Pos waterPosition = new B2Pos(0.0f, offset);
+                b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), waterPosition, 2.0f, Vector2Zero, 0.0f, 1.0f, true);
+
+                b2World_Step(worldId, 1.0f / 60.0f, 1);
+                velocities[pass] = b2Body_GetLinearVelocity(bodyId).Y;
+                angularDeltas[pass] = b2Body_GetAngularVelocity(bodyId) - 2.0f;
+                b2DestroyBody(bodyId);
+            }
+
+            Assert.That(velocities[0], Is.GreaterThan(0.0f));
+            Assert.That(velocities[1] / velocities[0] - 1.0f, Is.EqualTo(0.0f).Within(0.0001f));
+            Assert.That(angularDeltas[0], Is.Not.EqualTo(0.0f));
+            Assert.That(angularDeltas[1] / angularDeltas[0] - 1.0f, Is.EqualTo(0.0f).Within(0.0001f));
+        }
 
         b2DestroyWorld(worldId);
     }

@@ -240,6 +240,13 @@ public class B2InvalidInputTest
             Rejects(() => b2Shape_ApplyWind(shapeId, badVec, 1.0f, 1.0f, true), "b2Shape_ApplyWind wind");
             Rejects(() => b2Shape_ApplyWind(shapeId, Vector2Zero, bad, 1.0f, true), "b2Shape_ApplyWind drag");
             Rejects(() => b2Shape_ApplyWind(shapeId, Vector2Zero, 1.0f, bad, true), "b2Shape_ApplyWind lift");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, badVec, new B2Pos(0.0f, 0.0f), 1.0f, Vector2Zero, 1.0f, 1.0f, true), "b2Shape_ApplyBuoyancy normal");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 2.0f), new B2Pos(0.0f, 0.0f), 1.0f, Vector2Zero, 1.0f, 1.0f, true), "b2Shape_ApplyBuoyancy unnormalized");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), new B2Pos(0.0f, bad), 1.0f, Vector2Zero, 1.0f, 1.0f, true), "b2Shape_ApplyBuoyancy position");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), new B2Pos(0.0f, 0.0f), bad, Vector2Zero, 1.0f, 1.0f, true), "b2Shape_ApplyBuoyancy density");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), new B2Pos(0.0f, 0.0f), 1.0f, badVec, 1.0f, 1.0f, true), "b2Shape_ApplyBuoyancy velocity");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), new B2Pos(0.0f, 0.0f), 1.0f, Vector2Zero, bad, 1.0f, true), "b2Shape_ApplyBuoyancy linearDrag");
+            Rejects(() => b2Shape_ApplyBuoyancy(shapeId, new Vector2(0.0f, 1.0f), new B2Pos(0.0f, 0.0f), 1.0f, Vector2Zero, 1.0f, bad, true), "b2Shape_ApplyBuoyancy angularDrag");
             Rejects(() => b2Shape_SetCircle(shapeId, badCircle), "b2Shape_SetCircle");
             Rejects(() => b2Shape_SetCapsule(shapeId, badCapsule), "b2Shape_SetCapsule");
             Rejects(() => b2Shape_SetSegment(shapeId, badSegment), "b2Shape_SetSegment");

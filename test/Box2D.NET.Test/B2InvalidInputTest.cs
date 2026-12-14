@@ -15,10 +15,12 @@ using static Box2D.NET.B2RevoluteJoints;
 using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Worlds;
+using static Box2D.NET.B2Recordings;
+using static Box2D.NET.B2Replays;
 
 namespace Box2D.NET.Test;
 
-// Port of upstream test_invalid_input.c (without the record/replay subtest).
+// Port of upstream test_invalid_input.c
 public class B2InvalidInputTest
 {
     // The guard logs once per rejected call in every build config, while the assert only fires in
@@ -419,5 +421,65 @@ public class B2InvalidInputTest
         Assert.That(b2IsValidAABB(b2World_GetBounds(worldId)));
 
         b2DestroyWorld(worldId);
+    }
+
+    [Test]
+    public void RecordReplayTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.gravity = new Vector2(0.0f, -10.0f);
+        worldDef.workerCount = 1;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2Recording recording = b2CreateRecording(0);
+        b2World_StartRecording(worldId, recording);
+
+        B2BodyDef bodyDef = b2DefaultBodyDef();
+        B2BodyId groundId = b2CreateBody(worldId, bodyDef);
+
+        B2ShapeDef shapeDef = b2DefaultShapeDef();
+        B2Segment ground = new B2Segment(new Vector2(-20.0f, 0.0f), new Vector2(20.0f, 0.0f));
+        b2CreateSegmentShape(groundId, shapeDef, ground);
+
+        bodyDef.type = B2BodyType.b2_dynamicBody;
+        bodyDef.position = new B2Pos(0.0f, 4.0f);
+        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+        B2Polygon box = b2MakeBox(0.5f, 0.5f);
+        b2CreatePolygonShape(bodyId, shapeDef, box);
+
+        BeginRejectCount();
+
+        // Interleave turned away calls with real ones so the op stream carries both. A mutator is
+        // rejected before it is recorded, while a create is recorded with the null id it returned.
+        for (int i = 0; i < 30; ++i)
+        {
+            float bad = BadValues[i % BadValues.Length];
+
+            Rejects(() => b2Body_ApplyForceToCenter(bodyId, new Vector2(bad, 0.0f), true), "b2Body_ApplyForceToCenter");
+            Rejects(() => b2Body_SetAngularVelocity(bodyId, bad), "b2Body_SetAngularVelocity");
+
+            B2ShapeDef badShapeDef = b2DefaultShapeDef();
+            badShapeDef.density = bad;
+            Assert.That(b2Shape_IsValid(b2CreatePolygonShape(bodyId, badShapeDef, box)) == false);
+
+            b2Body_ApplyForceToCenter(bodyId, new Vector2(0.0f, 1.0f), true);
+            b2World_Step(worldId, 1.0f / 60.0f, 4);
+        }
+
+        Assert.That(IsBodyFinite(bodyId));
+
+        b2World_StopRecording(worldId);
+        b2DestroyWorld(worldId);
+
+        byte[] data = b2Recording_GetData(recording);
+        int size = b2Recording_GetSize(recording);
+        Assert.That(size > 0);
+        Assert.That(b2ValidateRecording(data, size, 0));
+        Assert.That(b2ValidateRecording(data, size, 4));
+
+        EndRejectCount();
+
+        b2DestroyRecording(recording);
     }
 }

@@ -10,6 +10,8 @@ using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Solvers;
+using static Box2D.NET.B2RecWriters;
+using static Box2D.NET.B2Worlds;
 
 namespace Box2D.NET
 {
@@ -28,6 +30,9 @@ namespace Box2D.NET
         public static void b2MoverJoint_SetLinearVelocity(B2JointId jointId, Vector2 velocity)
         {
             if (B2_CHECK_INPUT(b2IsValidVec2(velocity)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MoverJointSetLinearVelocity(world.recording, jointId, velocity);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_moverJoint);
             joint.uj.moverJoint.linearVelocity = velocity;
@@ -48,6 +53,9 @@ namespace Box2D.NET
         public static void b2MoverJoint_SetMaxVelocityForce(B2JointId jointId, Vector2 maxForce)
         {
             if (B2_CHECK_INPUT(b2IsValidVec2(maxForce)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MoverJointSetMaxVelocityForce(world.recording, jointId, maxForce);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_moverJoint);
             joint.uj.moverJoint.maxVelocityForce = maxForce;

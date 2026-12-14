@@ -12,6 +12,7 @@ using static Box2D.NET.B2Solvers;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
+using static Box2D.NET.B2RecWriters;
 
 
 namespace Box2D.NET
@@ -26,6 +27,9 @@ namespace Box2D.NET
         public static void b2DistanceJoint_SetRestLength(B2JointId jointId, float length)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(length)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetRestLength(world.recording, jointId, length);
 
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             ref B2DistanceJoint joint = ref @base.uj.distanceJoint;
@@ -50,6 +54,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2DistanceJoint_EnableLimit(B2JointId jointId, bool enableLimit)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointEnableLimit(world.recording, jointId, enableLimit);
+
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             ref B2DistanceJoint joint = ref @base.uj.distanceJoint;
             joint.enableLimit = enableLimit;
@@ -69,6 +76,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(minLength)) == false) return;
             if (B2_CHECK_INPUT(b2IsValidFloat(maxLength)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetLimits(world.recording, jointId, minLength, maxLength);
 
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             ref B2DistanceJoint joint = ref @base.uj.distanceJoint;
@@ -127,6 +137,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2DistanceJoint_EnableSpring(B2JointId jointId, bool enableSpring)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointEnableSpring(world.recording, jointId, enableSpring);
+
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             @base.uj.distanceJoint.enableSpring = enableSpring;
         }
@@ -149,6 +162,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(upperForce)) == false) return;
 
             B2_ASSERT(lowerForce <= upperForce);
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetSpringForceRange(world.recording, jointId, lowerForce, upperForce);
+
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             @base.uj.distanceJoint.lowerSpringForce = b2MinFloat(lowerForce, upperForce);
             @base.uj.distanceJoint.upperSpringForce = b2MaxFloat(lowerForce, upperForce);
@@ -171,6 +187,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetSpringHertz(world.recording, jointId, hertz);
+
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             @base.uj.distanceJoint.hertz = hertz;
         }
@@ -180,6 +199,9 @@ namespace Box2D.NET
         public static void b2DistanceJoint_SetSpringDampingRatio(B2JointId jointId, float dampingRatio)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetSpringDampingRatio(world.recording, jointId, dampingRatio);
 
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             @base.uj.distanceJoint.dampingRatio = dampingRatio;
@@ -223,6 +245,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2DistanceJoint_EnableMotor(B2JointId jointId, bool enableMotor)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointEnableMotor(world.recording, jointId, enableMotor);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             if (enableMotor != joint.uj.distanceJoint.enableMotor)
             {
@@ -244,6 +269,9 @@ namespace Box2D.NET
         public static void b2DistanceJoint_SetTargetMotorSpeed(B2JointId jointId, float motorSpeed)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(motorSpeed)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetTargetMotorSpeed(world.recording, jointId, motorSpeed);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             joint.uj.distanceJoint.motorSpeed = motorSpeed;
@@ -271,6 +299,9 @@ namespace Box2D.NET
         public static void b2DistanceJoint_SetMaxMotorForce(B2JointId jointId, float force)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(force)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_DistanceJointSetMaxMotorForce(world.recording, jointId, force);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_distanceJoint);
             joint.uj.distanceJoint.maxMotorForce = force;

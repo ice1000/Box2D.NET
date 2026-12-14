@@ -20,6 +20,7 @@ using static Box2D.NET.B2IdPools;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2BroadPhases;
 using static Box2D.NET.B2Distances;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -362,7 +363,12 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidCircle(circle)) == false) return b2_nullShapeId;
 
-            return b2CreateShape(bodyId, def, circle, B2ShapeType.b2_circleShape);
+            B2ShapeId id = b2CreateShape(bodyId, def, circle, B2ShapeType.b2_circleShape);
+
+            B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_CreateCircleShape(world.recording, bodyId, def, circle, id);
+
+            return id;
         }
 
         /// <summary>
@@ -380,7 +386,12 @@ namespace Box2D.NET
                 return b2_nullShapeId;
             }
 
-            return b2CreateShape(bodyId, def, capsule, B2ShapeType.b2_capsuleShape);
+            B2ShapeId id = b2CreateShape(bodyId, def, capsule, B2ShapeType.b2_capsuleShape);
+
+            B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_CreateCapsuleShape(world.recording, bodyId, def, capsule, id);
+
+            return id;
         }
 
         /// <summary>
@@ -391,7 +402,12 @@ namespace Box2D.NET
         public static B2ShapeId b2CreatePolygonShape(B2BodyId bodyId, in B2ShapeDef def, in B2Polygon polygon)
         {
             if (B2_CHECK_INPUT(b2IsValidPolygon(polygon)) == false) return b2_nullShapeId;
-            return b2CreateShape(bodyId, def, polygon, B2ShapeType.b2_polygonShape);
+            B2ShapeId id = b2CreateShape(bodyId, def, polygon, B2ShapeType.b2_polygonShape);
+
+            B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_CreatePolygonShape(world.recording, bodyId, def, polygon, id);
+
+            return id;
         }
 
         /// <summary>
@@ -410,7 +426,12 @@ namespace Box2D.NET
                 return b2_nullShapeId;
             }
 
-            return b2CreateShape(bodyId, def, segment, B2ShapeType.b2_segmentShape);
+            B2ShapeId id = b2CreateShape(bodyId, def, segment, B2ShapeType.b2_segmentShape);
+
+            B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_CreateSegmentShape(world.recording, bodyId, def, segment, id);
+
+            return id;
         }
 
         /// <summary>
@@ -436,7 +457,12 @@ namespace Box2D.NET
             local.chainId = B2_NULL_INDEX;
             b2FixGhostVertices(ref local);
 
-            return b2CreateShape(bodyId, def, local, B2ShapeType.b2_chainSegmentShape);
+            B2ShapeId id = b2CreateShape(bodyId, def, local, B2ShapeType.b2_chainSegmentShape);
+
+            B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_CreateChainSegmentShape(world.recording, bodyId, def, local, id);
+
+            return id;
         }
 
         /// <summary>
@@ -542,6 +568,8 @@ namespace Box2D.NET
                 B2_ASSERT(false);
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_DestroyShape(world.recording, shapeId, updateBodyMass);
 
             B2Body body = b2Array_Get(ref world.bodies, shape.bodyId);
             b2DestroyShapeInternal(world, shape, body);
@@ -680,6 +708,8 @@ namespace Box2D.NET
             }
 
             B2ChainId id = new B2ChainId(chainId + 1, world.worldId, chainShape.generation);
+            if (world.recording != null) b2RecWrite_CreateChain(world.recording, bodyId, def, id);
+
             return id;
         }
 
@@ -698,6 +728,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_DestroyChain(world.recording, chainId);
 
             B2ChainShape chain = b2GetChainShape(world, chainId);
 
@@ -812,6 +844,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ChainSetSurfaceMaterial(world.recording, chainId, material, segmentIndex);
+
             B2ChainShape chainShape = b2GetChainShape(world, chainId);
             B2_ASSERT(0 <= segmentIndex && segmentIndex < chainShape.segmentCount);
             int shapeId = chainShape.shapeIndices[segmentIndex];
@@ -831,6 +865,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ChainSetAllSurfaceMaterials(world.recording, chainId, material);
 
             B2ChainShape chainShape = b2GetChainShape(world, chainId);
 
@@ -1387,6 +1423,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetDensity(world.recording, shapeId, density, updateBodyMass);
+
             B2Shape shape = b2GetShape(world, shapeId);
             if (density == shape.density)
             {
@@ -1446,6 +1484,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetFriction(world.recording, shapeId, friction);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.material.friction = friction;
             b2InvalidateContactRecycling(world, shape);
@@ -1473,6 +1513,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetRestitution(world.recording, shapeId, restitution);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.material.restitution = restitution;
             b2InvalidateContactRecycling(world, shape);
@@ -1498,6 +1540,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeSetUserMaterial(world.recording, shapeId, material);
 
             B2Shape shape = b2GetShape(world, shapeId);
             shape.material.userMaterialId = material;
@@ -1532,6 +1576,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidMaterial(surfaceMaterial)) == false) return;
 
             B2World world = b2GetWorld(shapeId.world0);
+            if (world.recording != null) b2RecWrite_ShapeSetSurfaceMaterial(world.recording, shapeId, surfaceMaterial);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.material = surfaceMaterial;
             b2InvalidateContactRecycling(world, shape);
@@ -1611,6 +1657,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetFilter(world.recording, shapeId, filter);
+
             B2Shape shape = b2GetShape(world, shapeId);
             if (filter.maskBits == shape.filter.maskBits && filter.categoryBits == shape.filter.categoryBits &&
                 filter.groupIndex == shape.filter.groupIndex)
@@ -1641,6 +1689,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeEnableSensorEvents(world.recording, shapeId, flag);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.enableSensorEvents = flag;
         }
@@ -1667,6 +1717,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeEnableContactEvents(world.recording, shapeId, flag);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.enableContactEvents = flag;
         }
@@ -1691,6 +1743,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeEnablePreSolveEvents(world.recording, shapeId, flag);
 
             B2Shape shape = b2GetShape(world, shapeId);
             if (shape.enablePreSolveEvents == flag)
@@ -1775,6 +1829,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeEnableHitEvents(world.recording, shapeId, flag);
 
             B2Shape shape = b2GetShape(world, shapeId);
             shape.enableHitEvents = flag;
@@ -1864,6 +1920,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetCircle(world.recording, shapeId, circle);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.us.circle = new B2Circle(circle.center, circle.radius);
             shape.type = B2ShapeType.b2_circleShape;
@@ -1894,6 +1952,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_ShapeSetCapsule(world.recording, shapeId, capsule);
+
             B2Shape shape = b2GetShape(world, shapeId);
             shape.us.capsule = new B2Capsule(capsule.center1, capsule.center2, capsule.radius);
             shape.type = B2ShapeType.b2_capsuleShape;
@@ -1915,6 +1975,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeSetSegment(world.recording, shapeId, segment);
 
             B2Shape shape = b2GetShape(world, shapeId);
             shape.us.segment = new B2Segment(segment.point1, segment.point2);
@@ -1939,6 +2001,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeSetPolygon(world.recording, shapeId, polygon);
 
             B2Shape shape = b2GetShape(world, shapeId);
             shape.us.polygon = polygon;
@@ -1980,6 +2044,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeSetChainSegment(world.recording, shapeId, chainSegment);
 
             shape.us.chainSegment = chainSegment;
             shape.us.chainSegment.chainId = B2_NULL_INDEX;
@@ -2245,6 +2311,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeApplyWind(world.recording, shapeId, wind, drag, lift, wake);
 
             B2Shape shape = b2GetShape(world, shapeId);
 
@@ -2702,6 +2770,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_ShapeApplyBuoyancy(world.recording, shapeId, waterNormal, waterPosition, density, waterVelocity, linearDrag, angularDrag, wake);
 
             B2Shape shape = b2GetShape(world, shapeId);
 

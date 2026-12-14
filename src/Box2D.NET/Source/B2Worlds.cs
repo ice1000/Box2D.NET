@@ -35,6 +35,8 @@ using static Box2D.NET.B2ParallelFors;
 using static Box2D.NET.B2Schedulers;
 using static Box2D.NET.B2Semaphores;
 using static Box2D.NET.B2Atomics;
+using static Box2D.NET.B2RecWriters;
+using static Box2D.NET.B2Recordings;
 
 namespace Box2D.NET
 {
@@ -363,6 +365,9 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorldFromId(worldId);
             if (B2_CHECK_INPUT(world.locked == false) == false) return;
+
+            // Detach any recording before teardown. The user owns the recording buffer.
+            b2StopRecordingInternal(world);
 
             if (world.scheduler != null)
             {
@@ -1052,6 +1057,20 @@ namespace Box2D.NET
             b2Array_Clear(ref world.sensorEndEvents[world.endEventArrayIndex]);
             b2Array_Clear(ref world.contactEndEvents[world.endEventArrayIndex]);
 
+            if (world.recording != null)
+            {
+                // Write the per-step StateHash while the world is still locked. StateHash proves the simulation
+                // reproduced exactly on replay.
+                B2WorldId worldId = new B2WorldId((ushort)(world.worldId + 1), world.generation);
+                b2RecWrite_StateHash(world.recording, worldId, b2HashWorldState(world));
+
+                // Grow the recorded bounds so a replay can frame the whole motion, not just frame 0
+                if (b2ComputeWorldBounds(world, out B2AABB bounds))
+                {
+                    b2RecAccumulateBounds(world.recording, bounds);
+                }
+            }
+
             context.phase = B2StepPhase.b2_stepIdle;
             world.locked = false;
 
@@ -1179,7 +1198,8 @@ namespace Box2D.NET
 
         private static B2TaskBatch b2StartStep(B2World world, B2WorldId worldId, float timeStep, int subStepCount, bool signalSemaphores)
         {
-            B2_UNUSED(worldId);
+            // Record step inputs before simulation runs
+            if (world.recording != null) b2RecWrite_Step(world.recording, worldId, timeStep, subStepCount);
 
             // Prepare to capture events
             // Ensure user does not access stale data if there is an early return
@@ -1941,7 +1961,7 @@ namespace Box2D.NET
             return hash;
         }
 
-        internal static ulong b2HashWorldStateDeep(B2World world)
+        public static ulong b2HashWorldStateDeep(B2World world)
         {
             ulong hash = B2_SNAP_FNV_INIT;
 
@@ -2385,6 +2405,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldEnableSleeping(world.recording, worldId, flag);
+
             if (flag == world.enableSleep)
             {
                 return;
@@ -2426,6 +2448,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldEnableWarmStarting(world.recording, worldId, flag);
 
             world.enableWarmStarting = flag;
         }
@@ -2478,6 +2502,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldEnableContinuous(world.recording, worldId, flag);
+
             world.enableContinuous = flag;
         }
         /// <summary>
@@ -2503,6 +2529,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldSetRestitutionThreshold(world.recording, worldId, value);
 
             world.restitutionThreshold = b2ClampFloat(value, 0.0f, float.MaxValue);
         }
@@ -2530,6 +2558,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldSetRestitutionIterations(world.recording, worldId, iterations);
+
             world.restitutionIterations = b2ClampInt(iterations, 0, B2_MAX_RESTITUTION_ITERATIONS);
         }
 
@@ -2553,6 +2583,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldEnableRestitutionPropagation(world.recording, worldId, flag);
 
             world.enableRestitutionPropagation = flag;
         }
@@ -2580,6 +2612,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldSetHitEventThreshold(world.recording, worldId, value);
 
             world.hitEventThreshold = b2ClampFloat(value, 0.0f, float.MaxValue);
         }
@@ -2612,6 +2646,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldSetContactTuning(world.recording, worldId, hertz, dampingRatio, pushSpeed);
+
             world.contactHertz = b2ClampFloat(hertz, 0.0f, float.MaxValue);
             world.contactDampingRatio = b2ClampFloat(dampingRatio, 0.0f, float.MaxValue);
             world.contactSpeed = b2ClampFloat(pushSpeed, 0.0f, float.MaxValue);
@@ -2643,6 +2679,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldSetContactRecycleDistance(world.recording, worldId, recycleDistance);
+
             world.contactRecycleDistance = b2ClampFloat(recycleDistance, 0.0f, float.MaxValue);
         }
 
@@ -2667,6 +2705,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldSetMaxLinearSpeed(world.recording, worldId, maximumLinearSpeed);
 
             world.maxLinearSpeed = maximumLinearSpeed;
         }
@@ -2834,6 +2874,48 @@ namespace Box2D.NET
             world.restitutionCallbackFcn = callbackFcn;
         }
         /// <summary>
+        /// Begin recording the world. Serializes a snapshot of the current world as the seed, then logs every
+        /// mutating call. Call at a step boundary, before or after creating bodies. Start before the first step
+        /// to capture the whole session. No effect if already recording or if the world is locked.
+        /// Pre-solve and custom filter callbacks are not supported while recording.
+        /// @param worldId The world to record
+        /// @param recording A recording buffer from b2CreateRecording
+        /// </summary>
+        public static void b2World_StartRecording(B2WorldId worldId, B2Recording recording)
+        {
+            // Must be a step boundary, so refuse a locked world
+            B2World world = b2GetUnlockedWorldFromId(worldId);
+
+            if (world == null || recording == null || world.recording != null)
+            {
+                return;
+            }
+
+            if (world.preSolveCallbackFcn != null || world.preContinuousCallbackFcn != null || world.customFilterCallbackFcn != null)
+            {
+                b2Log("b2World_StartRecording: preSolve and custom filtering are not supported when recording");
+                return;
+            }
+
+            b2StartRecordingIntoBuffer(world, recording);
+        }
+
+        /// <summary>
+        /// Stop recording. The recording buffer keeps its bytes. Save and destroy it yourself.
+        /// @param worldId The world being recorded
+        /// </summary>
+        public static void b2World_StopRecording(B2WorldId worldId)
+        {
+            B2World world = b2GetUnlockedWorldFromId(worldId);
+            if (world == null)
+            {
+                return;
+            }
+
+            b2StopRecordingInternal(world);
+        }
+
+        /// <summary>
         /// Dump memory stats to box2d_memory.txt
         /// </summary>
         public static void b2World_DumpMemoryStats(B2WorldId worldId)
@@ -2969,6 +3051,21 @@ namespace Box2D.NET
             B2_ASSERT(b2IsValidPos(origin));
             B2_ASSERT(b2IsValidAABB(aabb));
 
+            B2RecQueryWriter recWriter = null;
+            if (world.recording != null)
+            {
+                recWriter = new B2RecQueryWriter();
+                recWriter.overlapFcn = callbackFcn;
+                recWriter.userContext = context;
+                b2RecW_WORLDID(ref recWriter.buf, worldId);
+                b2RecW_POSITION(ref recWriter.buf, origin);
+                b2RecW_AABB(ref recWriter.buf, aabb);
+                b2RecW_QUERYFILTER(ref recWriter.buf, filter);
+                b2RecQueryReserveCount(recWriter);
+                callbackFcn = b2RecOverlapTrampoline;
+                context = recWriter;
+            }
+
             // Lift to a world float box with outward rounding so the conservative tree test never misses
             B2AABB worldBox = b2OffsetAABB(aabb, origin);
 
@@ -2981,6 +3078,13 @@ namespace Box2D.NET
 
                 treeStats.nodeVisits += treeResult.nodeVisits;
                 treeStats.leafVisits += treeResult.leafVisits;
+            }
+
+            if (recWriter != null)
+            {
+                b2RecQueryPatchCount(recWriter);
+                b2RecW_TREESTATS(ref recWriter.buf, treeStats);
+                b2RecCommitRecord(world.recording, B2RecOp.QueryOverlapAABB, recWriter.buf);
             }
 
             return treeStats;
@@ -3044,6 +3148,21 @@ namespace Box2D.NET
 
             B2_ASSERT(b2IsValidPos(origin));
 
+            B2RecQueryWriter recWriter = null;
+            if (world.recording != null)
+            {
+                recWriter = new B2RecQueryWriter();
+                recWriter.overlapFcn = callbackFcn;
+                recWriter.userContext = context;
+                b2RecW_WORLDID(ref recWriter.buf, worldId);
+                b2RecW_POSITION(ref recWriter.buf, origin);
+                b2RecW_SHAPEPROXY(ref recWriter.buf, proxy);
+                b2RecW_QUERYFILTER(ref recWriter.buf, filter);
+                b2RecQueryReserveCount(recWriter);
+                callbackFcn = b2RecOverlapTrampoline;
+                context = recWriter;
+            }
+
             // Relative box lifted to world float with outward rounding, conservative for the tree
             B2AABB aabb = b2OffsetAABB(b2MakeAABB(proxy.points.AsSpan(), proxy.count, proxy.radius), origin);
             B2WorldOverlapContext worldContext = new B2WorldOverlapContext(
@@ -3057,6 +3176,13 @@ namespace Box2D.NET
 
                 treeStats.nodeVisits += treeResult.nodeVisits;
                 treeStats.leafVisits += treeResult.leafVisits;
+            }
+
+            if (recWriter != null)
+            {
+                b2RecQueryPatchCount(recWriter);
+                b2RecW_TREESTATS(ref recWriter.buf, treeStats);
+                b2RecCommitRecord(world.recording, B2RecOp.QueryOverlapShape, recWriter.buf);
             }
 
             return treeStats;
@@ -3130,6 +3256,33 @@ namespace Box2D.NET
             B2_ASSERT(b2IsValidPos(origin));
             B2_ASSERT(b2IsValidVec2(translation));
 
+            if (world.recording == null)
+            {
+                return b2CastRayInternal(world, origin, translation, filter, callbackFcn, context);
+            }
+
+            B2RecCastWriter<T> recWriter = new B2RecCastWriter<T>();
+            recWriter.castFcn = callbackFcn;
+            recWriter.castContext = context;
+            b2RecW_WORLDID(ref recWriter.buf, worldId);
+            b2RecW_POSITION(ref recWriter.buf, origin);
+            b2RecW_VEC2(ref recWriter.buf, translation);
+            b2RecW_QUERYFILTER(ref recWriter.buf, filter);
+            b2RecQueryReserveCount(recWriter);
+
+            treeStats = b2CastRayInternal(world, origin, translation, filter, b2RecCastTrampoline, recWriter);
+
+            b2RecQueryPatchCount(recWriter);
+            b2RecW_TREESTATS(ref recWriter.buf, treeStats);
+            b2RecCommitRecord(world.recording, B2RecOp.QueryCastRay, recWriter.buf);
+
+            return treeStats;
+        }
+
+        private static B2TreeStats b2CastRayInternal<T>(B2World world, B2Pos origin, Vector2 translation, in B2QueryFilter filter, b2CastResultCallbackFcn<T> callbackFcn, T context) where T : class
+        {
+            B2TreeStats treeStats = new B2TreeStats();
+
             // Tree traversal sees the origin truncated to float, displacing the ray by up to one
             // coordinate ULP, a graze sized miss tolerance at extreme range. Per-shape casts
             // re-difference against the full precision origin carried on the context.
@@ -3146,7 +3299,7 @@ namespace Box2D.NET
 
                 if (worldContext.fraction == 0.0f)
                 {
-                    return treeStats;
+                    break;
                 }
 
                 input.maxFraction = worldContext.fraction;
@@ -3205,10 +3358,21 @@ namespace Box2D.NET
 
                 if (worldContext.fraction == 0.0f)
                 {
-                    return result;
+                    break;
                 }
 
                 input.maxFraction = worldContext.fraction;
+            }
+
+            if (world.recording != null)
+            {
+                B2RecBuffer recBuf = new B2RecBuffer();
+                b2RecW_WORLDID(ref recBuf, worldId);
+                b2RecW_POSITION(ref recBuf, origin);
+                b2RecW_VEC2(ref recBuf, translation);
+                b2RecW_QUERYFILTER(ref recBuf, filter);
+                b2RecW_RAYRESULT(ref recBuf, result);
+                b2RecCommitRecord(world.recording, B2RecOp.QueryCastRayClosest, recBuf);
             }
 
             return result;
@@ -3279,6 +3443,34 @@ namespace Box2D.NET
             B2_ASSERT(b2IsValidPos(origin));
             B2_ASSERT(b2IsValidVec2(translation));
 
+            if (world.recording == null)
+            {
+                return b2CastShapeInternal(world, origin, ref proxy, translation, filter, callbackFcn, context);
+            }
+
+            B2RecCastWriter<T> recWriter = new B2RecCastWriter<T>();
+            recWriter.castFcn = callbackFcn;
+            recWriter.castContext = context;
+            b2RecW_WORLDID(ref recWriter.buf, worldId);
+            b2RecW_POSITION(ref recWriter.buf, origin);
+            b2RecW_SHAPEPROXY(ref recWriter.buf, proxy);
+            b2RecW_VEC2(ref recWriter.buf, translation);
+            b2RecW_QUERYFILTER(ref recWriter.buf, filter);
+            b2RecQueryReserveCount(recWriter);
+
+            treeStats = b2CastShapeInternal(world, origin, ref proxy, translation, filter, b2RecCastTrampoline, recWriter);
+
+            b2RecQueryPatchCount(recWriter);
+            b2RecW_TREESTATS(ref recWriter.buf, treeStats);
+            b2RecCommitRecord(world.recording, B2RecOp.QueryCastShape, recWriter.buf);
+
+            return treeStats;
+        }
+
+        private static B2TreeStats b2CastShapeInternal<T>(B2World world, B2Pos origin, ref B2ShapeProxy proxy, Vector2 translation, in B2QueryFilter filter, b2CastResultCallbackFcn<T> callbackFcn, T context) where T : class
+        {
+            B2TreeStats treeStats = new B2TreeStats();
+
             B2WorldShapeCastContext<T> worldContext = new B2WorldShapeCastContext<T>();
             worldContext.world = world;
             worldContext.callbackFcn = callbackFcn;
@@ -3307,7 +3499,7 @@ namespace Box2D.NET
 
                 if (worldContext.fraction == 0.0f)
                 {
-                    return treeStats;
+                    break;
                 }
 
                 treeInput.maxFraction = worldContext.fraction;
@@ -3393,10 +3585,22 @@ namespace Box2D.NET
 
                 if (worldContext.fraction == 0.0f)
                 {
-                    return 0.0f;
+                    break;
                 }
 
                 treeInput.maxFraction = worldContext.fraction;
+            }
+
+            if (world.recording != null)
+            {
+                B2RecBuffer recBuf = new B2RecBuffer();
+                b2RecW_WORLDID(ref recBuf, worldId);
+                b2RecW_POSITION(ref recBuf, origin);
+                b2RecW_CAPSULE(ref recBuf, mover);
+                b2RecW_VEC2(ref recBuf, translation);
+                b2RecW_QUERYFILTER(ref recBuf, filter);
+                b2RecW_F32(ref recBuf, worldContext.fraction);
+                b2RecCommitRecord(world.recording, B2RecOp.QueryCastMover, recBuf);
             }
 
             return worldContext.fraction;
@@ -3450,6 +3654,21 @@ namespace Box2D.NET
 
             B2_ASSERT(b2IsValidPos(origin));
 
+            B2RecQueryWriter recWriter = null;
+            if (world.recording != null)
+            {
+                recWriter = new B2RecQueryWriter();
+                recWriter.planeFcn = callbackFcn;
+                recWriter.userContext = context;
+                b2RecW_WORLDID(ref recWriter.buf, worldId);
+                b2RecW_POSITION(ref recWriter.buf, origin);
+                b2RecW_CAPSULE(ref recWriter.buf, mover);
+                b2RecW_QUERYFILTER(ref recWriter.buf, filter);
+                b2RecQueryReserveCount(recWriter);
+                callbackFcn = b2RecPlaneTrampoline;
+                context = recWriter;
+            }
+
             Vector2 r = new Vector2(mover.radius, mover.radius);
 
             // Relative box lifted to world float with outward rounding, conservative for the tree
@@ -3469,6 +3688,12 @@ namespace Box2D.NET
             for (int i = 0; i < (int)B2BodyType.b2_bodyTypeCount; ++i)
             {
                 b2DynamicTree_OverlapAABB(world.broadPhase.trees[i], aabb, filter.maskBits, TreeCollideCallback, ref worldContext);
+            }
+
+            if (recWriter != null)
+            {
+                b2RecQueryPatchCount(recWriter);
+                b2RecCommitRecord(world.recording, B2RecOp.QueryCollideMover, recWriter.buf);
             }
         }
 
@@ -3543,6 +3768,13 @@ void b2World_Dump()
         public static void b2World_SetCustomFilterCallback(B2WorldId worldId, b2CustomFilterCallbackFcn callbackFcn, object context)
         {
             B2World world = b2GetWorldFromId(worldId);
+            if (callbackFcn != null && world.recording != null)
+            {
+                b2Log("b2World_SetCustomFilterCallback: not supported while recording");
+                B2_ASSERT(false, "customFilter callbacks are not supported while recording");
+                return;
+            }
+
             world.customFilterCallbackFcn = callbackFcn;
             world.customFilterContext = context;
         }
@@ -3552,6 +3784,13 @@ void b2World_Dump()
         public static void b2World_SetPreSolveCallback(B2WorldId worldId, b2PreSolveCallbackFcn preSolveCallbackFcn, b2PreContinuousCallbackFcn preContinuousCallbackFcn, object context)
         {
             B2World world = b2GetWorldFromId(worldId);
+            if ((preSolveCallbackFcn != null || preContinuousCallbackFcn != null) && world.recording != null)
+            {
+                b2Log("b2World_SetPreSolveCallback: not supported while recording");
+                B2_ASSERT(false, "preSolve callbacks are not supported while recording");
+                return;
+            }
+
 
             world.preSolveCallbackFcn = preSolveCallbackFcn;
             world.preContinuousCallbackFcn = preContinuousCallbackFcn;
@@ -3567,6 +3806,8 @@ void b2World_Dump()
             if (B2_CHECK_INPUT(b2IsValidVec2(gravity)) == false) return;
 
             B2World world = b2GetWorldFromId(worldId);
+            if (world.recording != null) b2RecWrite_WorldSetGravity(world.recording, worldId, gravity);
+
             world.gravity = gravity;
         }
         /// <summary>
@@ -3685,6 +3926,8 @@ void b2World_Dump()
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_WorldExplode(world.recording, worldId, explosionDef);
+
             B2ExplosionContext explosionContext = new B2ExplosionContext(world, position, radius, falloff, impulsePerLength);
 
             // The broad-phase tree is float, so translate a local query box out to world with outward rounding
@@ -3706,6 +3949,8 @@ void b2World_Dump()
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_WorldRebuildStaticTree(world.recording, worldId);
 
             B2DynamicTree staticTree = world.broadPhase.trees[(int)B2BodyType.b2_staticBody];
 

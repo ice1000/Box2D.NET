@@ -15,6 +15,8 @@ using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Shapes;
 using static Box2D.NET.Shared.Determinism;
+using static Box2D.NET.B2Recordings;
+using static Box2D.NET.B2Replays;
 
 namespace Box2D.NET.Test;
 
@@ -755,5 +757,36 @@ public class B2StepTest
             b2DestroyWorld(serialId);
             b2DestroyWorld(pooledId);
         }
+    }
+
+    [Test]
+    public void PhasedRecordingTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.workerCount = 1;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2Recording recording = b2CreateRecording(0);
+        b2World_StartRecording(worldId, recording);
+
+        FallingHingeData data = CreateFallingHinges(worldId);
+
+        SerialHost host = new SerialHost { order = TaskOrder.e_reverse, honorDeferred = true };
+        for (int i = 0; i < 120; ++i)
+        {
+            SerialPhasedStep(host, worldId, 1.0f / 60.0f, 4);
+            UpdateFallingHinges(worldId, ref data);
+        }
+
+        b2World_StopRecording(worldId);
+        b2DestroyWorld(worldId);
+        DestroyFallingHinges(ref data);
+
+        byte[] bytes = b2Recording_GetData(recording);
+        int size = b2Recording_GetSize(recording);
+        Assert.That(b2ValidateRecording(bytes, size, 0));
+        Assert.That(b2ValidateRecording(bytes, size, 4));
+
+        b2DestroyRecording(recording);
     }
 }

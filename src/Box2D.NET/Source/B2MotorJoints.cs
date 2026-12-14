@@ -10,6 +10,8 @@ using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Solvers;
+using static Box2D.NET.B2RecWriters;
+using static Box2D.NET.B2Worlds;
 
 namespace Box2D.NET
 {
@@ -33,6 +35,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidVec2(velocity)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetLinearVelocity(world.recording, jointId, velocity);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.linearVelocity = velocity;
         }
@@ -52,6 +57,9 @@ namespace Box2D.NET
         public static void b2MotorJoint_SetAngularVelocity(B2JointId jointId, float velocity)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(velocity)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetAngularVelocity(world.recording, jointId, velocity);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.angularVelocity = velocity;
@@ -73,6 +81,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(maxForce)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetMaxVelocityForce(world.recording, jointId, maxForce);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.maxVelocityForce = maxForce;
         }
@@ -92,6 +103,9 @@ namespace Box2D.NET
         public static void b2MotorJoint_SetMaxVelocityTorque(B2JointId jointId, float maxTorque)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(maxTorque)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetMaxVelocityTorque(world.recording, jointId, maxTorque);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.maxVelocityTorque = maxTorque;
@@ -114,6 +128,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetLinearHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.linearHertz = hertz;
         }
@@ -133,6 +150,9 @@ namespace Box2D.NET
         public static void b2MotorJoint_SetLinearDampingRatio(B2JointId jointId, float damping)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(damping)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetLinearDampingRatio(world.recording, jointId, damping);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.linearDampingRatio = damping;
@@ -154,6 +174,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetAngularHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.angularHertz = hertz;
         }
@@ -173,6 +196,9 @@ namespace Box2D.NET
         public static void b2MotorJoint_SetAngularDampingRatio(B2JointId jointId, float damping)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(damping)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetAngularDampingRatio(world.recording, jointId, damping);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.angularDampingRatio = damping;
@@ -194,6 +220,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(maxForce)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetMaxSpringForce(world.recording, jointId, maxForce);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.maxSpringForce = b2MaxFloat(0.0f, maxForce);
         }
@@ -213,6 +242,9 @@ namespace Box2D.NET
         public static void b2MotorJoint_SetMaxSpringTorque(B2JointId jointId, float maxTorque)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(maxTorque)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotorJointSetMaxSpringTorque(world.recording, jointId, maxTorque);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_motorJoint);
             joint.uj.motorJoint.maxSpringTorque = b2MaxFloat(0.0f, maxTorque);

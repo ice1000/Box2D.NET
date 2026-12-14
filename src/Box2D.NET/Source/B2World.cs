@@ -192,6 +192,11 @@ namespace Box2D.NET
         public B2UserData userData;
 
         /// <summary>
+        /// null unless b2World_StartRecording is active, owned by the host
+        /// </summary>
+        internal B2Recording recording;
+
+        /// <summary>
         /// Remember type step used for reporting forces and torques
         /// inverse sub-step
         /// </summary>
@@ -224,6 +229,7 @@ namespace Box2D.NET
         public void Clear()
         {
             stack = null;
+            recording = null;
             contactSolverWide = null;
             broadPhase = null;
 

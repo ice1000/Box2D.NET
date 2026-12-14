@@ -30,6 +30,7 @@ using static Box2D.NET.B2BroadPhases;
 using static Box2D.NET.B2Solvers;
 using static Box2D.NET.B2Ids;
 using static Box2D.NET.B2BitSets;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -514,6 +515,8 @@ namespace Box2D.NET
             joint.uj.distanceJoint.motorImpulse = 0.0f;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateDistanceJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -561,6 +564,8 @@ namespace Box2D.NET
             joint.uj.motorJoint.maxSpringTorque = def.maxSpringTorque;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateMotorJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -595,6 +600,8 @@ namespace Box2D.NET
             B2JointSim joint = pair.jointSim;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateFilterJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
         /// <summary>
@@ -625,6 +632,8 @@ namespace Box2D.NET
             joint.uj.moverJoint.maxVelocityForce = def.maxVelocityForce;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateMoverJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -669,6 +678,8 @@ namespace Box2D.NET
             joint.uj.pogoJoint.velocity = def.velocity;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreatePogoJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -715,6 +726,8 @@ namespace Box2D.NET
             joint.uj.prismaticJoint.enableMotor = def.enableMotor;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreatePrismaticJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
         /// <summary>
@@ -768,6 +781,8 @@ namespace Box2D.NET
             joint.uj.revoluteJoint.enableMotor = def.enableMotor;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateRevoluteJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
         /// <summary>
@@ -806,6 +821,8 @@ namespace Box2D.NET
             joint.uj.weldJoint.angularImpulse = 0.0f;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateWeldJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
         /// <summary>
@@ -854,6 +871,8 @@ namespace Box2D.NET
             joint.uj.wheelJoint.enableMotor = def.enableMotor;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateWheelJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -884,6 +903,8 @@ namespace Box2D.NET
             joint.uj.motionLockJoint.lockLinear[1] = def.lockLinearY;
 
             B2JointId jointId = new B2JointId(joint.jointId + 1, world.worldId, pair.joint.generation);
+            if (world.recording != null) b2RecWrite_CreateMotionLockJoint(world.recording, worldId, def, jointId);
+
             return jointId;
         }
 
@@ -1004,6 +1025,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_DestroyJoint(world.recording, jointId);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
 
             b2DestroyJointInternal(world, joint);
@@ -1053,6 +1076,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidTransform(localFrame)) == false) return;
 
             B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_JointSetLocalFrameA(world.recording, jointId, localFrame);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2JointSim jointSim = b2GetJointSim(world, joint);
             jointSim.localFrameA = localFrame;
@@ -1077,6 +1102,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidTransform(localFrame)) == false) return;
 
             B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_JointSetLocalFrameB(world.recording, jointId, localFrame);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2JointSim jointSim = b2GetJointSim(world, joint);
             jointSim.localFrameB = localFrame;
@@ -1102,6 +1129,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_JointSetCollideConnected(world.recording, jointId, shouldCollide);
 
             B2Joint joint = b2GetJointFullId(world, jointId);
             if (joint.collideConnected == shouldCollide)
@@ -1187,6 +1216,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_JointWakeBodies(world.recording, jointId);
 
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2Body bodyA = b2Array_Get(ref world.bodies, joint.edges[0].bodyId);
@@ -1597,6 +1628,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio) && dampingRatio >= 0.0f) == false) return;
 
             B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_JointSetConstraintTuning(world.recording, jointId, hertz, dampingRatio);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2JointSim @base = b2GetJointSim(world, joint);
             @base.constraintHertz = hertz;
@@ -1623,6 +1656,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(threshold) && threshold >= 0.0f) == false) return;
 
             B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_JointSetForceThreshold(world.recording, jointId, threshold);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2JointSim @base = b2GetJointSim(world, joint);
             @base.forceThreshold = threshold;
@@ -1647,6 +1682,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(threshold) && threshold >= 0.0f) == false) return;
 
             B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_JointSetTorqueThreshold(world.recording, jointId, threshold);
+
             B2Joint joint = b2GetJointFullId(world, jointId);
             B2JointSim @base = b2GetJointSim(world, joint);
             @base.torqueThreshold = threshold;

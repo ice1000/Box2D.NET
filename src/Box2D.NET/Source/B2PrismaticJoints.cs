@@ -12,6 +12,7 @@ using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Diagnostics;
 using static Box2D.NET.B2Cores;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -22,6 +23,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2PrismaticJoint_EnableSpring(B2JointId jointId, bool enableSpring)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointEnableSpring(world.recording, jointId, enableSpring);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             if (enableSpring != joint.uj.prismaticJoint.enableSpring)
             {
@@ -46,6 +50,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetSpringHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.hertz = hertz;
         }
@@ -63,6 +70,9 @@ namespace Box2D.NET
         public static void b2PrismaticJoint_SetSpringDampingRatio(B2JointId jointId, float dampingRatio)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetSpringDampingRatio(world.recording, jointId, dampingRatio);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.dampingRatio = dampingRatio;
@@ -83,6 +93,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(translation)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetTargetTranslation(world.recording, jointId, translation);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.targetTranslation = translation;
         }
@@ -100,6 +113,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2PrismaticJoint_EnableLimit(B2JointId jointId, bool enableLimit)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointEnableLimit(world.recording, jointId, enableLimit);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             if (enableLimit != joint.uj.prismaticJoint.enableLimit)
             {
@@ -142,6 +158,9 @@ namespace Box2D.NET
 
             B2_ASSERT(lower <= upper);
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetLimits(world.recording, jointId, lower, upper);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.lowerTranslation = b2MinFloat(lower, upper);
             joint.uj.prismaticJoint.upperTranslation = b2MaxFloat(lower, upper);
@@ -151,6 +170,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2PrismaticJoint_EnableMotor(B2JointId jointId, bool enableMotor)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointEnableMotor(world.recording, jointId, enableMotor);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             if (enableMotor != joint.uj.prismaticJoint.enableMotor)
             {
@@ -172,6 +194,9 @@ namespace Box2D.NET
         public static void b2PrismaticJoint_SetTargetMotorSpeed(B2JointId jointId, float motorSpeed)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(motorSpeed)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetTargetMotorSpeed(world.recording, jointId, motorSpeed);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.motorSpeed = motorSpeed;
@@ -199,6 +224,9 @@ namespace Box2D.NET
         public static void b2PrismaticJoint_SetMaxMotorForce(B2JointId jointId, float force)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(force)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PrismaticJointSetMaxMotorForce(world.recording, jointId, force);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_prismaticJoint);
             joint.uj.prismaticJoint.maxMotorForce = force;

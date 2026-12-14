@@ -23,6 +23,7 @@ using static Box2D.NET.B2Sensors;
 using static Box2D.NET.B2SolverSets;
 using static Box2D.NET.B2BroadPhases;
 using static Box2D.NET.B2ArenaAllocators;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -464,6 +465,8 @@ namespace Box2D.NET
             b2ValidateSolverSets(world);
 
             B2BodyId id = new B2BodyId(bodyId + 1, world.worldId, body.generation);
+            if (world.recording != null) b2RecWrite_CreateBody(world.recording, worldId, def, id);
+
             return id;
         }
 
@@ -492,6 +495,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_DestroyBody(world.recording, bodyId);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
 
@@ -913,6 +918,8 @@ namespace Box2D.NET
             B2World world = b2GetWorld(bodyId.world0);
             B2_ASSERT(world.locked == false);
 
+            if (world.recording != null) b2RecWrite_BodySetTransform(world.recording, bodyId, position, rotation);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
 
@@ -994,6 +1001,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidVec2(linearVelocity)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodySetLinearVelocity(world.recording, bodyId, linearVelocity);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type == B2BodyType.b2_staticBody)
@@ -1023,6 +1032,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(angularVelocity)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodySetAngularVelocity(world.recording, bodyId, angularVelocity);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type == B2BodyType.b2_staticBody || 0 != (body.flags & (uint)B2BodyFlags.b2_fixedRotation))
@@ -1060,6 +1071,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(timeStep)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodySetTargetTransform(world.recording, bodyId, target, timeStep, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1171,6 +1184,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidPos(point)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyForce(world.recording, bodyId, force, point, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1203,6 +1218,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidVec2(force)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyForceToCenter(world.recording, bodyId, force, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1234,6 +1251,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(torque)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyTorque(world.recording, bodyId, torque, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1262,6 +1281,8 @@ namespace Box2D.NET
         public static void b2Body_ClearForces(B2BodyId bodyId)
         {
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyClearForces(world.recording, bodyId);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
             bodySim.force = Vector2Zero;
@@ -1287,6 +1308,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidPos(point)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyLinearImpulse(world.recording, bodyId, impulse, point, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1326,6 +1349,8 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidVec2(impulse)) == false) return;
 
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyLinearImpulseToCenter(world.recording, bodyId, impulse, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1365,6 +1390,8 @@ namespace Box2D.NET
 
             B2_ASSERT(b2Body_IsValid(bodyId));
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyApplyAngularImpulse(world.recording, bodyId, impulse, wake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (body.type != B2BodyType.b2_dynamicBody || body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -1431,6 +1458,8 @@ namespace Box2D.NET
         public static void b2Body_SetType(B2BodyId bodyId, B2BodyType type)
         {
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodySetType(world.recording, bodyId, (int)type);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             B2BodyType originalType = body.type;
@@ -1619,6 +1648,8 @@ namespace Box2D.NET
         public static void b2Body_SetName(B2BodyId bodyId, string name)
         {
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodySetName(world.recording, bodyId, name);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             body.name = b2TruncateBodyName(name);
@@ -1708,6 +1739,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetMassData(world.recording, bodyId, massData);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
 
@@ -1790,6 +1823,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodyUpdateMassFromShapes(world.recording, bodyId);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             b2UpdateBodyMassData(world, body);
         }
@@ -1805,6 +1840,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodySetLinearDamping(world.recording, bodyId, linearDamping);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
@@ -1832,6 +1869,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodySetAngularDamping(world.recording, bodyId, angularDamping);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
@@ -1861,6 +1900,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodySetGravityScale(world.recording, bodyId, gravityScale);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
             B2BodySim bodySim = b2GetBodySim(world, body);
@@ -1899,6 +1940,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetAwake(world.recording, bodyId, awake);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
 
             if (awake && body.setIndex >= (int)B2SolverSetType.b2_firstSleepingSet)
@@ -1927,6 +1970,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodyWakeTouching(world.recording, bodyId);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
 
@@ -1985,6 +2030,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetSleepThreshold(world.recording, bodyId, sleepThreshold);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             body.sleepThreshold = sleepThreshold;
         }
@@ -2010,6 +2057,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetSafetyFactor(world.recording, bodyId, safetyFactor);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             body.safetyFactor = safetyFactor;
         }
@@ -2033,6 +2082,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodyEnableSleeping(world.recording, bodyId, enableSleep);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
 
@@ -2063,6 +2114,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodyDisable(world.recording, bodyId);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
             if (body.setIndex == (int)B2SolverSetType.b2_disabledSet)
@@ -2134,6 +2187,8 @@ namespace Box2D.NET
             {
                 return;
             }
+
+            if (world.recording != null) b2RecWrite_BodyEnable(world.recording, bodyId);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
             if (body.setIndex != (int)B2SolverSetType.b2_disabledSet)
@@ -2229,6 +2284,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetFixedRotation(world.recording, bodyId, flag);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             bool fixedRotation = (body.flags & (uint)B2BodyFlags.b2_fixedRotation) != 0;
             if (fixedRotation == flag)
@@ -2279,6 +2336,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodySetBullet(world.recording, bodyId, flag);
+
             uint newFlag = flag ? (uint)B2BodyFlags.b2_isBullet : 0;
 
             B2Body body = b2GetBodyFullId(world, bodyId);
@@ -2318,6 +2377,8 @@ namespace Box2D.NET
                 return;
             }
 
+            if (world.recording != null) b2RecWrite_BodyEnableContactRecycling(world.recording, bodyId, flag);
+
             uint newFlag = flag ? (uint)B2BodyFlags.b2_bodyEnableContactRecycling : 0;
 
             B2Body body = b2GetBodyFullId(world, bodyId);
@@ -2349,6 +2410,8 @@ namespace Box2D.NET
         public static void b2Body_EnableContactEvents(B2BodyId bodyId, bool flag)
         {
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyEnableContactEvents(world.recording, bodyId, flag);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             int shapeId = body.headShapeId;
             while (shapeId != B2_NULL_INDEX)
@@ -2365,6 +2428,8 @@ namespace Box2D.NET
         public static void b2Body_EnableHitEvents(B2BodyId bodyId, bool flag)
         {
             B2World world = b2GetWorld(bodyId.world0);
+            if (world.recording != null) b2RecWrite_BodyEnableHitEvents(world.recording, bodyId, flag);
+
             B2Body body = b2GetBodyFullId(world, bodyId);
             int shapeId = body.headShapeId;
             while (shapeId != B2_NULL_INDEX)

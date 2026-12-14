@@ -19,6 +19,8 @@ using static Box2D.NET.B2DistanceJoints;
 using static Box2D.NET.B2DynamicTrees;
 using static Box2D.NET.B2Diagnostics;
 using static Box2D.NET.Shared.Benchmarks;
+using static Box2D.NET.B2Recordings;
+using static Box2D.NET.B2Replays;
 
 namespace Box2D.NET.Test;
 
@@ -2481,5 +2483,41 @@ public class B2WorldTest
         Assert.That(b2AbsFloat(b2Body_GetLinearVelocity(crateId).X), Is.GreaterThan(0.9f));
 
         b2DestroyWorld(worldId);
+    }
+
+    // The snapshot restores into a fresh world with no move events, so a body put to sleep before the
+    // first replayed step must not use the move index it had when recording started. Box3D issue #197.
+    [Test]
+    public void SleepAfterRestoreTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.workerCount = 1;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        B2Circle circle = new B2Circle(new Vector2(0.0f, 0.0f), 0.5f);
+        B2BodyId[] bodyIds = new B2BodyId[16];
+        for (int i = 0; i < 16; ++i)
+        {
+            B2BodyDef bodyDef = b2DefaultBodyDef();
+            bodyDef.type = B2BodyType.b2_dynamicBody;
+            bodyDef.position = new B2Pos(2.0f * i, 10.0f);
+            bodyIds[i] = b2CreateBody(worldId, bodyDef);
+            B2ShapeDef shapeDef = b2DefaultShapeDef();
+            b2CreateCircleShape(bodyIds[i], shapeDef, circle);
+        }
+
+        b2World_Step(worldId, 1.0f / 60.0f, 4);
+
+        B2Recording rec = b2CreateRecording(0);
+        Assert.That(rec != null);
+        b2World_StartRecording(worldId, rec);
+        b2Body_SetAwake(bodyIds[15], false);
+        b2World_Step(worldId, 1.0f / 60.0f, 4);
+        b2World_StopRecording(worldId);
+        b2DestroyWorld(worldId);
+
+        Assert.That(b2ValidateRecording(b2Recording_GetData(rec), b2Recording_GetSize(rec), 1));
+
+        b2DestroyRecording(rec);
     }
 }

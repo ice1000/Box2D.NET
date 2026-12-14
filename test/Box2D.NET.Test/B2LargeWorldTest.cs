@@ -13,12 +13,13 @@ using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Distances;
+using static Box2D.NET.B2Recordings;
+using static Box2D.NET.B2Replays;
 
 namespace Box2D.NET.Test;
 
 // Port of upstream test_large_world.c. Box2D.NET is single precision only, so the
-// BOX2D_DOUBLE_PRECISION sections and the recording test are not ported. The origin runs
-// still exercise the origin plumbing (tree lift, per shape re-centering, output compose).
+// BOX2D_DOUBLE_PRECISION sections are not ported. The origin runs still exercise the origin plumbing (tree lift, per shape re-centering, output compose).
 public class B2LargeWorldTest
 {
     private const int PYRAMID_BODY_COUNT = 9;
@@ -287,5 +288,74 @@ public class B2LargeWorldTest
         Assert.That(MathF.Abs(castRel.X + 0.5f), Is.LessThanOrEqualTo(1e-3f));
         Vector2 rayRel = b2SubPos(origin.shapeRayPoint, b2Pos_zero);
         Assert.That(MathF.Abs(rayRel.X + 0.5f), Is.LessThanOrEqualTo(1e-3f));
+    }
+
+    [Test]
+    public void LargeWorldRecordingTest()
+    {
+        B2WorldDef worldDef = b2DefaultWorldDef();
+        worldDef.workerCount = 1;
+        B2WorldId worldId = b2CreateWorld(worldDef);
+
+        // The float build has no large world range (the broad phase asserts |coord| < B2_HUGE = 1e5), so
+        // this records the scene at the origin: a plain recording round trip.
+        B2Pos baseVec = new B2Pos(0.0f, 0.0f);
+
+        // Record from before any body exists so world positions ride the op stream (CreateBody,
+        // SetTransform), exercising the recorded position wire format rather than the seed snapshot.
+        B2Recording rec = b2CreateRecording(0);
+        b2World_StartRecording(worldId, rec);
+
+        B2BodyDef groundDef = b2DefaultBodyDef();
+        groundDef.position = baseVec;
+        B2BodyId groundId = b2CreateBody(worldId, groundDef);
+        B2Polygon groundBox = b2MakeBox(20.0f, 0.5f);
+        B2ShapeDef groundShapeDef = b2DefaultShapeDef();
+        b2CreatePolygonShape(groundId, groundShapeDef, groundBox);
+
+        // A box settling on the ground exercises the contact solver.
+        B2BodyDef stackDef = b2DefaultBodyDef();
+        stackDef.type = B2BodyType.b2_dynamicBody;
+        stackDef.position = new B2Pos(baseVec.X, baseVec.Y + 1.0f);
+        B2BodyId stackId = b2CreateBody(worldId, stackDef);
+        B2Polygon box = b2MakeBox(0.5f, 0.5f);
+        B2ShapeDef boxDef = b2DefaultShapeDef();
+        boxDef.density = 1.0f;
+        b2CreatePolygonShape(stackId, boxDef, box);
+
+        // A free body sliding along x. Its evolved transform is fed back through SetTransform mid recording.
+        B2BodyDef sliderDef = b2DefaultBodyDef();
+        sliderDef.type = B2BodyType.b2_dynamicBody;
+        sliderDef.gravityScale = 0.0f;
+        sliderDef.position = new B2Pos(baseVec.X, baseVec.Y + 5.0f);
+        sliderDef.linearVelocity = new Vector2(3.0f, 0.0f);
+        B2BodyId sliderId = b2CreateBody(worldId, sliderDef);
+        b2CreatePolygonShape(sliderId, boxDef, box);
+
+        for (int step = 0; step < 30; ++step)
+        {
+            b2World_Step(worldId, 1.0f / 60.0f, 4);
+        }
+
+        B2WorldTransform sliderXf = b2Body_GetTransform(sliderId);
+        b2Body_SetTransform(sliderId, sliderXf.p, sliderXf.q);
+
+        for (int step = 0; step < 30; ++step)
+        {
+            b2World_Step(worldId, 1.0f / 60.0f, 4);
+        }
+
+        b2World_StopRecording(worldId);
+        b2DestroyWorld(worldId);
+
+        byte[] data = b2Recording_GetData(rec);
+        int size = b2Recording_GetSize(rec);
+        Assert.That(size > 0);
+
+        // Replay at the recorded worker count and a different one
+        Assert.That(b2ValidateRecording(data, size, 0));
+        Assert.That(b2ValidateRecording(data, size, 4));
+
+        b2DestroyRecording(rec);
     }
 }

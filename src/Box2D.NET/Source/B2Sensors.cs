@@ -195,7 +195,11 @@ namespace Box2D.NET
                 b2DynamicTree_OverlapAABB(trees[2], queryBounds, sensorShape.filter.maskBits, b2SensorQueryCallback, ref queryContext);
 
                 // Sort the overlaps to enable finding begin and end events.
-                Array.Sort(sensor.overlaps2.data, 0, sensor.overlaps2.count, B2ShapeRefComparer.Shared);
+                // The array has no storage when it was empty in a restored snapshot.
+                if (sensor.overlaps2.count > 1)
+                {
+                    Array.Sort(sensor.overlaps2.data, 0, sensor.overlaps2.count, B2ShapeRefComparer.Shared);
+                }
 
                 // Remove duplicates from overlaps2 (sorted). Duplicates are possible due to the hit events appended earlier.
                 int uniqueCount = 0;

@@ -11,6 +11,7 @@ using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Diagnostics;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -21,6 +22,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2WheelJoint_EnableSpring(B2JointId jointId, bool enableSpring)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointEnableSpring(world.recording, jointId, enableSpring);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
 
             if (enableSpring != joint.uj.wheelJoint.enableSpring)
@@ -44,6 +48,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointSetSpringHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             joint.uj.wheelJoint.hertz = hertz;
         }
@@ -62,6 +69,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointSetSpringDampingRatio(world.recording, jointId, dampingRatio);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             joint.uj.wheelJoint.dampingRatio = dampingRatio;
         }
@@ -78,6 +88,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2WheelJoint_EnableLimit(B2JointId jointId, bool enableLimit)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointEnableLimit(world.recording, jointId, enableLimit);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             if (joint.uj.wheelJoint.enableLimit != enableLimit)
             {
@@ -120,6 +133,9 @@ namespace Box2D.NET
 
             B2_ASSERT(lower <= upper);
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointSetLimits(world.recording, jointId, lower, upper);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             joint.uj.wheelJoint.lowerTranslation = b2MinFloat(lower, upper);
             joint.uj.wheelJoint.upperTranslation = b2MaxFloat(lower, upper);
@@ -129,6 +145,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2WheelJoint_EnableMotor(B2JointId jointId, bool enableMotor)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointEnableMotor(world.recording, jointId, enableMotor);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             if (joint.uj.wheelJoint.enableMotor != enableMotor)
             {
@@ -150,6 +169,9 @@ namespace Box2D.NET
         public static void b2WheelJoint_SetTargetMotorSpeed(B2JointId jointId, float motorSpeed)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(motorSpeed)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointSetTargetMotorSpeed(world.recording, jointId, motorSpeed);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             joint.uj.wheelJoint.motorSpeed = motorSpeed;
@@ -177,6 +199,9 @@ namespace Box2D.NET
         public static void b2WheelJoint_SetMaxMotorTorque(B2JointId jointId, float torque)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(torque)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WheelJointSetMaxMotorTorque(world.recording, jointId, torque);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_wheelJoint);
             joint.uj.wheelJoint.maxMotorTorque = torque;

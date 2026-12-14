@@ -11,6 +11,7 @@ using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Diagnostics;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -34,6 +35,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2RevoluteJoint_EnableSpring(B2JointId jointId, bool enableSpring)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointEnableSpring(world.recording, jointId, enableSpring);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             if (enableSpring != joint.uj.revoluteJoint.enableSpring)
             {
@@ -56,6 +60,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetSpringHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.hertz = hertz;
         }
@@ -73,6 +80,9 @@ namespace Box2D.NET
         public static void b2RevoluteJoint_SetSpringDampingRatio(B2JointId jointId, float dampingRatio)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetSpringDampingRatio(world.recording, jointId, dampingRatio);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.dampingRatio = dampingRatio;
@@ -93,6 +103,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(angle)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetTargetAngle(world.recording, jointId, angle);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.targetAngle = angle;
         }
@@ -110,6 +123,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2RevoluteJoint_EnableLimit(B2JointId jointId, bool enableLimit)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointEnableLimit(world.recording, jointId, enableLimit);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             if (enableLimit != joint.uj.revoluteJoint.enableLimit)
             {
@@ -156,6 +172,9 @@ namespace Box2D.NET
 
             B2_ASSERT(lower <= upper);
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetLimits(world.recording, jointId, lower, upper);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             float lowerAngle = b2MinFloat(lower, upper);
             float upperAngle = b2MaxFloat(lower, upper);
@@ -167,6 +186,9 @@ namespace Box2D.NET
         /// </summary>
         public static void b2RevoluteJoint_EnableMotor(B2JointId jointId, bool enableMotor)
         {
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointEnableMotor(world.recording, jointId, enableMotor);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             if (enableMotor != joint.uj.revoluteJoint.enableMotor)
             {
@@ -189,6 +211,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(motorSpeed)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetTargetMotorSpeed(world.recording, jointId, motorSpeed);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.motorSpeed = motorSpeed;
         }
@@ -206,6 +231,9 @@ namespace Box2D.NET
         public static void b2RevoluteJoint_SetMaxMotorTorque(B2JointId jointId, float torque)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(torque)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetMaxMotorTorque(world.recording, jointId, torque);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.maxMotorTorque = torque;
@@ -225,6 +253,9 @@ namespace Box2D.NET
         public static void b2RevoluteJoint_SetMaxSpringTorque(B2JointId jointId, float torque)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(torque)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_RevoluteJointSetMaxSpringTorque(world.recording, jointId, torque);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_revoluteJoint);
             joint.uj.revoluteJoint.maxSpringTorque = b2MaxFloat(0.0f, torque);

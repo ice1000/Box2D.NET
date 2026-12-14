@@ -10,6 +10,8 @@ using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Solvers;
+using static Box2D.NET.B2RecWriters;
+using static Box2D.NET.B2Worlds;
 
 namespace Box2D.NET
 {
@@ -26,6 +28,9 @@ namespace Box2D.NET
         public static void b2MotionLockJoint_EnableLinearLock(B2JointId jointId, int axis, bool flag)
         {
             if (B2_CHECK_INPUT(0 <= axis && axis < 2) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_MotionLockJointEnableLinearLock(world.recording, jointId, axis, flag);
 
             B2JointSim @base = b2GetJointSimCheckType(jointId, B2JointType.b2_motionLockJoint);
             ref B2MotionLockJoint joint = ref @base.uj.motionLockJoint;

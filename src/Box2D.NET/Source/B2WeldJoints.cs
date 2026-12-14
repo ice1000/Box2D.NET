@@ -12,6 +12,8 @@ using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Diagnostics;
 using static Box2D.NET.B2Geometries;
+using static Box2D.NET.B2RecWriters;
+using static Box2D.NET.B2Worlds;
 
 namespace Box2D.NET
 {
@@ -90,6 +92,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
             B2_ASSERT(b2IsValidFloat(hertz) && hertz >= 0.0f);
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WeldJointSetLinearHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_weldJoint);
             joint.uj.weldJoint.linearHertz = hertz;
         }
@@ -109,6 +114,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
 
             B2_ASSERT(b2IsValidFloat(dampingRatio) && dampingRatio >= 0.0f);
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WeldJointSetLinearDampingRatio(world.recording, jointId, dampingRatio);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_weldJoint);
             joint.uj.weldJoint.linearDampingRatio = dampingRatio;
         }
@@ -128,6 +136,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
             B2_ASSERT(b2IsValidFloat(hertz) && hertz >= 0.0f);
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WeldJointSetAngularHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_weldJoint);
             joint.uj.weldJoint.angularHertz = hertz;
         }
@@ -147,6 +158,9 @@ namespace Box2D.NET
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
 
             B2_ASSERT(b2IsValidFloat(dampingRatio) && dampingRatio >= 0.0f);
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_WeldJointSetAngularDampingRatio(world.recording, jointId, dampingRatio);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_weldJoint);
             joint.uj.weldJoint.angularDampingRatio = dampingRatio;
         }

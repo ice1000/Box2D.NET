@@ -11,6 +11,7 @@ using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Worlds;
 using static Box2D.NET.B2Joints;
 using static Box2D.NET.B2Solvers;
+using static Box2D.NET.B2RecWriters;
 
 namespace Box2D.NET
 {
@@ -31,6 +32,9 @@ namespace Box2D.NET
         public static void b2PogoJoint_SetRestLength(B2JointId jointId, float length)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(length)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PogoJointSetRestLength(world.recording, jointId, length);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_pogoJoint);
             joint.uj.pogoJoint.restLength = length;
@@ -61,6 +65,9 @@ namespace Box2D.NET
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(hertz)) == false) return;
 
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PogoJointSetSpringHertz(world.recording, jointId, hertz);
+
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_pogoJoint);
             joint.uj.pogoJoint.hertz = hertz;
         }
@@ -71,6 +78,9 @@ namespace Box2D.NET
         public static void b2PogoJoint_SetSpringDampingRatio(B2JointId jointId, float dampingRatio)
         {
             if (B2_CHECK_INPUT(b2IsValidFloat(dampingRatio)) == false) return;
+
+            B2World world = b2GetWorld(jointId.world0);
+            if (world.recording != null) b2RecWrite_PogoJointSetSpringDampingRatio(world.recording, jointId, dampingRatio);
 
             B2JointSim joint = b2GetJointSimCheckType(jointId, B2JointType.b2_pogoJoint);
             joint.uj.pogoJoint.dampingRatio = dampingRatio;

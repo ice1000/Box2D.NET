@@ -7,6 +7,7 @@ using NUnit.Framework;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Distances;
 using static Box2D.NET.B2Constants;
+using static Box2D.NET.Test.Helpers.B2TestHelper;
 
 namespace Box2D.NET.Test;
 
@@ -22,13 +23,13 @@ public class B2DistanceTest
 
         B2SegmentDistanceResult result = b2ComputeSegmentDistance(p1, q1, p2, q2);
 
-        Assert.That(result.fraction1 - 0.5f, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.fraction2 - 1.0f, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.closest1.X + 1.0f, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.closest1.Y, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.closest2.X - 1.0f, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.closest2.Y, Is.LessThan(FLT_EPSILON));
-        Assert.That(result.distanceSquared - 4.0f, Is.LessThan(FLT_EPSILON));
+        EnsureSmall(result.fraction1 - 0.5f, FLT_EPSILON);
+        EnsureSmall(result.fraction2 - 1.0f, FLT_EPSILON);
+        EnsureSmall(result.closest1.X + 1.0f, FLT_EPSILON);
+        EnsureSmall(result.closest1.Y, FLT_EPSILON);
+        EnsureSmall(result.closest2.X - 1.0f, FLT_EPSILON);
+        EnsureSmall(result.closest2.Y, FLT_EPSILON);
+        EnsureSmall(result.distanceSquared - 4.0f, FLT_EPSILON);
     }
 
     [Test]
@@ -56,7 +57,7 @@ public class B2DistanceTest
         B2SimplexCache cache = new B2SimplexCache();
         B2DistanceOutput output = b2ComputeShapeDistance(ref input, ref cache, null, 0);
 
-        Assert.That(output.distance - 1.0f, Is.LessThan(FLT_EPSILON));
+        EnsureSmall(output.distance - 1.0f, FLT_EPSILON);
     }
 
     [Test]
@@ -87,7 +88,7 @@ public class B2DistanceTest
         B2CastOutput output = b2CastShape(input);
 
         Assert.That(output.hit);
-        Assert.That(output.fraction - 0.5f, Is.LessThan(0.005f));
+        EnsureSmall(output.fraction - 0.5f, 0.005f);
     }
 
     // A thin plank and a point a linear slop off the middle of its short end face. The closest feature
@@ -123,7 +124,45 @@ public class B2DistanceTest
 
         Assert.That(output.distance, Is.GreaterThan(0.0f));
         Assert.That(b2IsNormalized(output.normal));
-        Assert.That(b2AbsFloat(output.distance - B2_LINEAR_SLOP), Is.LessThanOrEqualTo(1e-6f));
+        EnsureSmall(output.distance - B2_LINEAR_SLOP, 1e-6f);
+    }
+
+    // The same false overlap seen through b2CastShape, which is how it was reported.
+    //
+    // Conservative advancement stops the cores a target apart and target is at least a linear slop, so
+    // the query can never legitimately answer overlap after the first iteration. Here iteration 1 does,
+    // and b2CastShape has no fallback: it trips
+    // B2_ASSERT(distanceOutput.distance > 0.0f && b2IsNormalized(distanceOutput.normal)).
+    //
+    // Upstream still compiles this out with B2_SHORT_EDGE_CAST_REPRO, but the native test passes when
+    // that is turned on, so it runs here as a regular test.
+    [Test]
+    public void ShapeCastShortEdgeTest()
+    {
+        float halfThickness = 0.0002f;
+
+        Vector2[] corners =
+        [
+            new Vector2(-0.5f, -halfThickness),
+            new Vector2(0.5f, -halfThickness),
+            new Vector2(0.5f, halfThickness),
+            new Vector2(-0.5f, halfThickness),
+        ];
+
+        // falls past the end of the plank and drifts into it, so the second query lands on the end face
+        Vector2[] start = [new Vector2(0.506f, 0.0035f)];
+
+        B2ShapeCastPairInput input = new B2ShapeCastPairInput();
+        input.proxyA = b2MakeProxy(corners, corners.Length, 0.0f);
+        input.proxyB = b2MakeProxy(start, 1, 0.0f);
+        input.transform = b2Transform_identity;
+        input.translationB = new Vector2(-0.01f, -0.5f);
+        input.maxFraction = 1.0f;
+        input.canEncroach = false;
+
+        B2CastOutput output = b2CastShape(input);
+
+        Assert.That(output.hit == false || b2IsNormalized(output.normal));
     }
 
     [Test]
@@ -153,6 +192,6 @@ public class B2DistanceTest
         B2TOIOutput output = b2ComputeTimeOfImpact(input);
 
         Assert.That(output.state, Is.EqualTo(B2TOIState.b2_toiStateHit));
-        Assert.That(output.fraction - 0.5f, Is.LessThan(0.005f));
+        EnsureSmall(output.fraction - 0.5f, 0.005f);
     }
 }

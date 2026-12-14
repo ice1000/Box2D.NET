@@ -6,6 +6,7 @@ using System;
 using System.Numerics;
 using NUnit.Framework;
 using static Box2D.NET.B2MathFunction;
+using static Box2D.NET.Test.Helpers.B2TestHelper;
 
 namespace Box2D.NET.Test;
 
@@ -26,8 +27,8 @@ public class B2MathTest
 
             // The cosine and sine approximations are accurate to about 0.1 degrees (0.002 radians)
             // Console.Write( "%g %g\n", r.c - c, r.s - s );
-            Assert.That(r.c - c, Is.LessThan(0.002f));
-            Assert.That(r.s - s, Is.LessThan(0.002f));
+            EnsureSmall(r.c - c, 0.002f);
+            EnsureSmall(r.s - s, 0.002f);
 
             float xn = b2UnwindAngle(angle);
             Assert.That(-B2_PI <= xn && xn <= B2_PI, Is.True);
@@ -44,7 +45,7 @@ public class B2MathTest
             }
 
             // The approximate atan2 is quite accurate
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         for (float y = -1.0f; y <= 1.0f; y += 0.01f)
@@ -55,7 +56,7 @@ public class B2MathTest
                 float a2 = MathF.Atan2(y, x);
                 float diff = b2AbsFloat(a1 - a2);
                 Assert.That(b2IsValidFloat(a1));
-                Assert.That(diff, Is.LessThan(ATAN_TOL));
+                EnsureSmall(diff, ATAN_TOL);
             }
         }
 
@@ -64,7 +65,7 @@ public class B2MathTest
             float a2 = MathF.Atan2(1.0f, 0.0f);
             float diff = b2AbsFloat(a1 - a2);
             Assert.That(b2IsValidFloat(a1));
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         {
@@ -72,7 +73,7 @@ public class B2MathTest
             float a2 = MathF.Atan2(-1.0f, 0.0f);
             float diff = b2AbsFloat(a1 - a2);
             Assert.That(b2IsValidFloat(a1));
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         {
@@ -80,7 +81,7 @@ public class B2MathTest
             float a2 = MathF.Atan2(0.0f, 1.0f);
             float diff = b2AbsFloat(a1 - a2);
             Assert.That(b2IsValidFloat(a1));
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         {
@@ -88,7 +89,7 @@ public class B2MathTest
             float a2 = MathF.Atan2(0.0f, -1.0f);
             float diff = b2AbsFloat(a1 - a2);
             Assert.That(b2IsValidFloat(a1));
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         {
@@ -96,7 +97,7 @@ public class B2MathTest
             float a2 = MathF.Atan2(0.0f, 0.0f);
             float diff = b2AbsFloat(a1 - a2);
             Assert.That(b2IsValidFloat(a1));
-            Assert.That(diff, Is.LessThan(ATAN_TOL));
+            EnsureSmall(diff, ATAN_TOL);
         }
 
         Vector2 zero = Vector2Zero;
@@ -121,14 +122,14 @@ public class B2MathTest
 
         Vector2 u = b2TransformPoint(transform, two);
 
-        Assert.That(u.X - v.X, Is.LessThan(10.0f * FLT_EPSILON));
-        Assert.That(u.Y - v.Y, Is.LessThan(10.0f * FLT_EPSILON));
+        EnsureSmall(u.X - v.X, 10.0f * FLT_EPSILON);
+        EnsureSmall(u.Y - v.Y, 10.0f * FLT_EPSILON);
 
         v = b2TransformPoint(transform1, two);
         v = b2InvTransformPoint(transform1, v);
 
-        Assert.That(v.X - two.X, Is.LessThan(8.0f * FLT_EPSILON));
-        Assert.That(v.Y - two.Y, Is.LessThan(8.0f * FLT_EPSILON));
+        EnsureSmall(v.X - two.X, 8.0f * FLT_EPSILON);
+        EnsureSmall(v.Y - two.Y, 8.0f * FLT_EPSILON);
 
         v = b2Normalize(new Vector2(0.2f, -0.5f));
         for (float y = -1.0f; y <= 1.0f; y += 0.01f)
@@ -145,8 +146,8 @@ public class B2MathTest
                 B2Rot r = b2ComputeRotationBetweenUnitVectors(v, u);
 
                 Vector2 w = b2RotateVector(r, v);
-                Assert.That(w.X - u.X, Is.LessThan(4.0f * FLT_EPSILON));
-                Assert.That(w.Y - u.Y, Is.LessThan(4.0f * FLT_EPSILON));
+                EnsureSmall(w.X - u.X, 4.0f * FLT_EPSILON);
+                EnsureSmall(w.Y - u.Y, 4.0f * FLT_EPSILON);
             }
         }
 
@@ -160,7 +161,7 @@ public class B2MathTest
             float alpha = (float)i / (float)n;
             B2Rot q = b2NLerp(q1, q2, alpha);
             float angle = b2Rot_GetAngle(q);
-            Assert.That(alpha * 0.5f * B2_PI - angle, Is.LessThan(5.0f * B2_PI / 180.0f));
+            EnsureSmall(alpha * 0.5f * B2_PI - angle, 5.0f * B2_PI / 180.0f);
             //printf("angle = [%g %g %g]\n", alpha, alpha * 0.5f * B2_PI, angle);
         }
 
@@ -175,7 +176,7 @@ public class B2MathTest
             float relativeAngle = b2RelativeAngle(q1, q2);
             float unwoundAngle = b2UnwindAngle(angle - baseAngle);
             float tolerance = 0.1f * B2_PI / 180.0f;
-            Assert.That(relativeAngle - unwoundAngle, Is.LessThan(tolerance));
+            EnsureSmall(relativeAngle - unwoundAngle, tolerance);
         }
     }
 
@@ -188,8 +189,8 @@ public class B2MathTest
         B2Pos @base = new B2Pos(10.0f, -20.0f);
         B2Pos p = b2OffsetPos(@base, d);
         Vector2 back = b2SubPos(p, @base);
-        Assert.That(MathF.Abs(back.X - d.X), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
-        Assert.That(MathF.Abs(back.Y - d.Y), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
+        EnsureSmall(back.X - d.X, 8.0f * FLT_EPSILON);
+        EnsureSmall(back.Y - d.Y, 8.0f * FLT_EPSILON);
 
         Vector2 r = b2ToVec2(@base);
         Assert.That(r.X == 10.0f && r.Y == -20.0f, Is.True);
@@ -205,8 +206,8 @@ public class B2MathTest
         Vector2 local = new Vector2(1.5f, 2.5f);
         B2Pos world = b2TransformWorldPoint(wt, local);
         Vector2 backLocal = b2InvTransformWorldPoint(wt, world);
-        Assert.That(MathF.Abs(backLocal.X - local.X), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
-        Assert.That(MathF.Abs(backLocal.Y - local.Y), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
+        EnsureSmall(backLocal.X - local.X, 8.0f * FLT_EPSILON);
+        EnsureSmall(backLocal.Y - local.Y, 8.0f * FLT_EPSILON);
 
         // Relative transform of B in A matches a float reference at modest coordinates
         B2WorldTransform A = new B2WorldTransform(new B2Pos(-2.0f, 3.0f), b2MakeRot(1.0f));
@@ -215,7 +216,7 @@ public class B2MathTest
         B2Transform refA = new B2Transform(b2ToVec2(A.p), A.q);
         B2Transform refB = new B2Transform(b2ToVec2(B.p), B.q);
         B2Transform @ref = b2InvMulTransforms(refA, refB);
-        Assert.That(MathF.Abs(rel.p.X - @ref.p.X), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
-        Assert.That(MathF.Abs(rel.p.Y - @ref.p.Y), Is.LessThanOrEqualTo(8.0f * FLT_EPSILON));
+        EnsureSmall(rel.p.X - @ref.p.X, 8.0f * FLT_EPSILON);
+        EnsureSmall(rel.p.Y - @ref.p.Y, 8.0f * FLT_EPSILON);
     }
 }

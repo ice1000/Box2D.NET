@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2025 Ikpil Choi(ikpil@naver.com)
 // SPDX-License-Identifier: MIT
 
+using System;
 using System.Numerics;
+using NUnit.Framework;
 using static Box2D.NET.B2Types;
 using static Box2D.NET.B2Bodies;
 using static Box2D.NET.B2Shapes;
@@ -12,6 +14,12 @@ namespace Box2D.NET.Test.Helpers;
 
 public static class B2TestHelper
 {
+    // Port of ENSURE_SMALL in test_macros.h: the tolerance is inclusive and applies to both signs.
+    public static void EnsureSmall(float value, float tolerance)
+    {
+        Assert.That(MathF.Abs(value), Is.LessThanOrEqualTo(tolerance));
+    }
+
     public static B2ShapeId Circle(B2WorldId worldId, Vector2 position, float radius, B2BodyType bodyType)
     {
         B2BodyDef bodyDef = b2DefaultBodyDef();

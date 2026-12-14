@@ -8,6 +8,7 @@ using NUnit.Framework;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Hulls;
+using static Box2D.NET.Test.Helpers.B2TestHelper;
 
 namespace Box2D.NET.Test;
 
@@ -26,10 +27,10 @@ public class B2ShapeTest
     {
         {
             B2MassData md = b2ComputeCircleMass(circle, 1.0f);
-            Assert.That(md.mass - B2_PI, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(md.mass - B2_PI, FLT_EPSILON);
             Assert.That(md.center.X, Is.EqualTo(1.0f));
             Assert.That(md.center.Y, Is.EqualTo(0.0f));
-            Assert.That(md.rotationalInertia - 0.5f * B2_PI, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(md.rotationalInertia - 0.5f * B2_PI, FLT_EPSILON);
         }
 
         {
@@ -39,7 +40,7 @@ public class B2ShapeTest
             B2MassData md = b2ComputeCapsuleMass(capsule, 1.0f);
 
             // Box that full contains capsule
-            B2Polygon r = b2MakeBox(radius, radius + 0.5f * length);
+            B2Polygon r = b2MakeBox(radius + 0.5f * length, radius);
             B2MassData mdr = b2ComputePolygonMass(r, 1.0f);
 
             // Approximate capsule using convex hull
@@ -71,10 +72,24 @@ public class B2ShapeTest
 
         {
             B2MassData md = b2ComputePolygonMass(box, 1.0f);
-            Assert.That(md.mass - 4.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(md.center.X, Is.LessThan(FLT_EPSILON));
-            Assert.That(md.center.Y, Is.LessThan(FLT_EPSILON));
-            Assert.That(md.rotationalInertia - 8.0f / 3.0f, Is.LessThanOrEqualTo(2.0f * FLT_EPSILON));
+            EnsureSmall(md.mass - 4.0f, FLT_EPSILON);
+            EnsureSmall(md.center.X, FLT_EPSILON);
+            EnsureSmall(md.center.Y, FLT_EPSILON);
+            EnsureSmall(md.rotationalInertia - 8.0f / 3.0f, 2.0f * FLT_EPSILON);
+        }
+
+        {
+            Vector2 offset = new Vector2(0.4f, -0.7f);
+            B2Polygon b1 = b2MakeBox(0.25f, 0.5f);
+            B2Polygon b2 = b2MakeOffsetBox(0.25f, 0.5f, offset, b2Rot_identity);
+
+            B2MassData m1 = b2ComputePolygonMass(b1, 1.0f);
+            B2MassData m2 = b2ComputePolygonMass(b2, 1.0f);
+
+            EnsureSmall(m1.mass - m2.mass, FLT_EPSILON);
+            EnsureSmall(m1.rotationalInertia - m2.rotationalInertia, FLT_EPSILON);
+            EnsureSmall(m2.center.X - offset.X, FLT_EPSILON);
+            EnsureSmall(m2.center.Y - offset.Y, FLT_EPSILON);
         }
     }
 
@@ -83,26 +98,26 @@ public class B2ShapeTest
     {
         {
             B2AABB b = b2ComputeCircleBounds(circle, b2WorldTransform_identity);
-            Assert.That(b.lowerBound.X, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.lowerBound.Y + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.X - 2.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.Y - 1.0f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(b.lowerBound.X, FLT_EPSILON);
+            EnsureSmall(b.lowerBound.Y + 1.0f, FLT_EPSILON);
+            EnsureSmall(b.upperBound.X - 2.0f, FLT_EPSILON);
+            EnsureSmall(b.upperBound.Y - 1.0f, FLT_EPSILON);
         }
 
         {
             B2AABB b = b2ComputePolygonBounds(box, b2WorldTransform_identity);
-            Assert.That(b.lowerBound.X + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.lowerBound.Y + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.X - 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.Y - 1.0f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(b.lowerBound.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(b.lowerBound.Y + 1.0f, FLT_EPSILON);
+            EnsureSmall(b.upperBound.X - 1.0f, FLT_EPSILON);
+            EnsureSmall(b.upperBound.Y - 1.0f, FLT_EPSILON);
         }
 
         {
             B2AABB b = b2ComputeSegmentBounds(segment, b2WorldTransform_identity);
-            Assert.That(b.lowerBound.X, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.lowerBound.Y + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.X, Is.LessThan(FLT_EPSILON));
-            Assert.That(b.upperBound.Y - 1.0f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(b.lowerBound.X, FLT_EPSILON);
+            EnsureSmall(b.lowerBound.Y + 1.0f, FLT_EPSILON);
+            EnsureSmall(b.upperBound.X, FLT_EPSILON);
+            EnsureSmall(b.upperBound.Y - 1.0f, FLT_EPSILON);
         }
     }
 
@@ -137,25 +152,25 @@ public class B2ShapeTest
         {
             B2CastOutput output = b2CastRayCircle(circle, input);
             Assert.That(output.hit);
-            Assert.That(output.normal.X + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.fraction - 0.5f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.fraction - 0.5f, FLT_EPSILON);
         }
 
         {
             B2CastOutput output = b2CastRayPolygon(ref box, input);
             Assert.That(output.hit);
-            Assert.That(output.normal.X + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.fraction - 3.0f / 8.0f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.fraction - 3.0f / 8.0f, FLT_EPSILON);
         }
 
         {
             B2CastOutput output = b2CastRaySegment(segment, input, true);
             Assert.That(output.hit);
-            Assert.That(output.normal.X + 1.0f, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThan(FLT_EPSILON));
-            Assert.That(output.fraction - 0.5f, Is.LessThan(FLT_EPSILON));
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.fraction - 0.5f, FLT_EPSILON);
         }
     }
 }

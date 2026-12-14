@@ -9,6 +9,7 @@ using System;
 using System.Numerics;
 using static Box2D.NET.B2Geometries;
 using static Box2D.NET.B2Manifolds;
+using static Box2D.NET.Test.Helpers.B2TestHelper;
 
 namespace Box2D.NET.Test;
 
@@ -45,11 +46,11 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f / 3.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.X + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f / 3.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.point.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.point.Y, FLT_EPSILON);
         }
 
         // Test 2: Ray hits AABB from right side
@@ -59,11 +60,11 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f / 3.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X - 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.X - 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f / 3.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X - 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.point.X - 1.0f, FLT_EPSILON);
+            EnsureSmall(output.point.Y, FLT_EPSILON);
         }
 
         // Test 3: Ray hits AABB from bottom
@@ -73,11 +74,11 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f / 3.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.X, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.Y + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f / 3.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X, FLT_EPSILON);
+            EnsureSmall(output.normal.Y + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.point.X, FLT_EPSILON);
+            EnsureSmall(output.point.Y + 1.0f, FLT_EPSILON);
         }
 
         // Test 4: Ray hits AABB from top
@@ -87,11 +88,11 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f / 3.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y - 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.X, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.Y - 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f / 3.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X, FLT_EPSILON);
+            EnsureSmall(output.normal.Y - 1.0f, FLT_EPSILON);
+            EnsureSmall(output.point.X, FLT_EPSILON);
+            EnsureSmall(output.point.Y - 1.0f, FLT_EPSILON);
         }
 
         // Test 5: Ray misses AABB completely (parallel to x-axis)
@@ -128,7 +129,7 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 0.25f, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 0.25f, FLT_EPSILON);
             // Normal should be either (-1, 0) or (0, -1) depending on which edge is hit first
             Assert.That((output.normal.X == -1.0f && output.normal.Y == 0.0f) || (output.normal.X == 0.0f && output.normal.Y == -1.0f), Is.True);
         }
@@ -149,9 +150,9 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 0.25f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 0.25f, FLT_EPSILON);
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
         }
 
         // Test 11: Very short ray that doesn't reach AABB
@@ -179,9 +180,9 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(aabb, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
         }
 
         // Test 14: Different AABB position (not centered at origin)
@@ -192,11 +193,11 @@ public class B2CollisionTest
             B2CastOutput output = b2AABB_RayCast(offsetAABB, p1, p2);
 
             Assert.That(output.hit, Is.True);
-            Assert.That(output.fraction - 1.0f / 3.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.X + 1.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.normal.Y, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.X - 2.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
-            Assert.That(output.point.Y - 4.0f, Is.LessThanOrEqualTo(FLT_EPSILON));
+            EnsureSmall(output.fraction - 1.0f / 3.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.X + 1.0f, FLT_EPSILON);
+            EnsureSmall(output.normal.Y, FLT_EPSILON);
+            EnsureSmall(output.point.X - 2.0f, FLT_EPSILON);
+            EnsureSmall(output.point.Y - 4.0f, FLT_EPSILON);
         }
     }
 
@@ -217,8 +218,8 @@ public class B2CollisionTest
         B2LocalManifold mOrigin = b2CollidePolygons(boxA, boxB, b2InvMulWorldTransforms(xfAo, xfBo));
 
         Assert.That(mOrigin.pointCount, Is.EqualTo(2));
-        Assert.That(MathF.Abs(mOrigin.points[0].separation + 0.1f), Is.LessThanOrEqualTo(0.01f));
-        Assert.That(MathF.Abs(mOrigin.points[1].separation + 0.1f), Is.LessThanOrEqualTo(0.01f));
+        EnsureSmall(mOrigin.points[0].separation + 0.1f, 0.01f);
+        EnsureSmall(mOrigin.points[1].separation + 0.1f, 0.01f);
     }
 
     // Broad-phase AABBs are built in double and narrowed to float with directed outward rounding.
@@ -230,9 +231,9 @@ public class B2CollisionTest
         B2Polygon box = b2MakeRoundedBox(0.5f, 0.5f, 0.1f);
 
         B2AABB aabbOrigin = b2ComputePolygonBounds(box, b2WorldTransform_identity);
-        Assert.That(MathF.Abs(aabbOrigin.lowerBound.X + 0.6f), Is.LessThanOrEqualTo(FLT_EPSILON));
-        Assert.That(MathF.Abs(aabbOrigin.lowerBound.Y + 0.6f), Is.LessThanOrEqualTo(FLT_EPSILON));
-        Assert.That(MathF.Abs(aabbOrigin.upperBound.X - 0.6f), Is.LessThanOrEqualTo(FLT_EPSILON));
-        Assert.That(MathF.Abs(aabbOrigin.upperBound.Y - 0.6f), Is.LessThanOrEqualTo(FLT_EPSILON));
+        EnsureSmall(aabbOrigin.lowerBound.X + 0.6f, FLT_EPSILON);
+        EnsureSmall(aabbOrigin.lowerBound.Y + 0.6f, FLT_EPSILON);
+        EnsureSmall(aabbOrigin.upperBound.X - 0.6f, FLT_EPSILON);
+        EnsureSmall(aabbOrigin.upperBound.Y - 0.6f, FLT_EPSILON);
     }
 }

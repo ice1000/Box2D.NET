@@ -20,13 +20,22 @@ namespace Box2D.NET.PhysicsBenchmark
     {
         private delegate object CreateFcn(B2WorldId worldId);
         private delegate float StepFcn(object state, B2WorldId worldId, int stepCount);
+        private delegate B2Capacity CapacityFcn();
+        private delegate B2TreeStats StatsFcn(object state);
 
-        private sealed class Benchmark(string name, CreateFcn createFcn, StepFcn stepFcn, int totalStepCount)
+        private sealed class Benchmark(string name, CreateFcn createFcn, StepFcn stepFcn, int totalStepCount,
+            CapacityFcn capacityFcn = null, StatsFcn statsFcn = null)
         {
             public string Name { get; } = name;
             public CreateFcn Create { get; } = createFcn;
             public StepFcn Step { get; } = stepFcn;
             public int TotalStepCount { get; } = totalStepCount;
+
+            // Optional initial world capacity to avoid array growth while the scene is built and the first steps run
+            public CapacityFcn Capacity { get; } = capacityFcn;
+
+            // Optional tree statistics accumulated over the steps of a run
+            public StatsFcn Stats { get; } = statsFcn;
         }
 
         public static int Main(string[] args)
@@ -116,6 +125,7 @@ namespace Box2D.NET.PhysicsBenchmark
 
                 Benchmark benchmark = benchmarks[benchmarkIndex];
                 bool countersAcquired = false;
+                B2TreeStats treeStats = new B2TreeStats();
 
                 Console.WriteLine("benchmark: {0}, steps = {1}", benchmark.Name, stepCount);
 
@@ -135,6 +145,12 @@ namespace Box2D.NET.PhysicsBenchmark
                         B2WorldDef worldDef = b2DefaultWorldDef();
                         worldDef.enableContinuous = enableContinuous;
                         worldDef.workerCount = threadCount;
+
+                        if (benchmark.Capacity != null)
+                        {
+                            worldDef.capacity = benchmark.Capacity();
+                        }
+
                         B2WorldId worldId = b2CreateWorld(worldDef);
 
                         try
@@ -187,6 +203,11 @@ namespace Box2D.NET.PhysicsBenchmark
                                 countersAcquired = true;
                             }
 
+                            if (benchmark.Stats != null)
+                            {
+                                treeStats = benchmark.Stats(state);
+                            }
+
                             GC.KeepAlive(state);
                         }
                         finally
@@ -199,6 +220,12 @@ namespace Box2D.NET.PhysicsBenchmark
                     {
                         WriteStepProfiles(benchmark.Name, threadCount, profiles, stepCount);
                     }
+                }
+
+                if (benchmark.Stats != null)
+                {
+                    Console.WriteLine("query visits per step: {0} node, {1} leaf", treeStats.nodeVisits / stepCount,
+                        treeStats.leafVisits / stepCount);
                 }
 
                 Console.WriteLine(
@@ -255,8 +282,19 @@ namespace Box2D.NET.PhysicsBenchmark
                     (state, worldId, stepCount) => StepSpinner((SpinnerData)state, worldId, stepCount), 500),
                 new Benchmark("tumbler", CreateStateless(CreateTumbler), null, 750),
                 new Benchmark("washer", CreateStateless(CreateWasher), null, 500),
+                new Benchmark("queries", worldId => CreateQueries(worldId),
+                    (state, worldId, stepCount) => StepQueries((QueryBenchmarkData)state, worldId, stepCount), 200,
+                    GetQueriesCapacity, state => ((QueryBenchmarkData)state).stats),
+                new Benchmark("tree_cast", worldId => CreateTreeCast(worldId),
+                    (state, worldId, stepCount) => StepTreeCast((TreeCastData)state, worldId, stepCount), 200,
+                    null, state => ((TreeCastData)state).stats),
+                new Benchmark("tile_world", worldId => CreateTileWorld(worldId),
+                    (state, worldId, stepCount) => StepTileWorld((TileWorldData)state, worldId, stepCount), 300,
+                    GetTileWorldCapacity, state => ((TileWorldData)state).stats),
+                new Benchmark("sleep", worldId => CreateSleep(worldId),
+                    (state, worldId, stepCount) => StepSleep((SleepData)state, worldId, stepCount), 300, GetSleepCapacity),
                 new Benchmark("buoyancy", worldId => CreateBuoyancy(worldId),
-                    (state, worldId, stepCount) => StepBuoyancy((BuoyancyData)state, worldId, stepCount), 600),
+                    (state, worldId, stepCount) => StepBuoyancy((BuoyancyData)state, worldId, stepCount), 600, GetBuoyancyCapacity),
             };
         }
 

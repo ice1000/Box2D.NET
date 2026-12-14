@@ -16,6 +16,11 @@ using static Box2D.NET.Shared.Humans;
 using static Box2D.NET.B2Shapes;
 using static Box2D.NET.B2Diagnostics;
 using static Box2D.NET.B2Hulls;
+using static Box2D.NET.B2AABBs;
+using static Box2D.NET.B2Constants;
+using static Box2D.NET.B2Distances;
+using static Box2D.NET.B2DynamicTrees;
+using static Box2D.NET.B2Ids;
 
 namespace Box2D.NET.Shared
 {
@@ -1034,6 +1039,768 @@ namespace Box2D.NET.Shared
                     b2CreatePolygonShape(bodyId, shapeDef, right);
                 }
             }
+        }
+
+        private const int SLEEP_PYRAMID_COUNT = 10;
+
+        // Reports two bodies that are certain to share a touching contact, so the filter joint below always
+        // lands inside one island.
+        private static void CreateSleepPyramid(B2WorldId worldId, int baseCount, float extent, float centerX, out B2BodyId bodyIdA,
+            out B2BodyId bodyIdB)
+        {
+            bodyIdA = b2_nullBodyId;
+            bodyIdB = b2_nullBodyId;
+
+            B2BodyDef bodyDef = b2DefaultBodyDef();
+            bodyDef.type = B2BodyType.b2_dynamicBody;
+            bodyDef.sleepThreshold = 1.0f;
+
+            B2ShapeDef shapeDef = b2DefaultShapeDef();
+            B2Polygon box = b2MakeSquare(extent);
+
+            for (int i = 0; i < baseCount; ++i)
+            {
+                float y = (2.0f * i + 1.0f) * extent;
+
+                for (int j = i; j < baseCount; ++j)
+                {
+                    float x = (i + 1.0f) * extent + 2.0f * (j - i) * extent + centerX;
+                    bodyDef.position = new B2Pos(x, y);
+
+                    B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+                    b2CreatePolygonShape(bodyId, shapeDef, box);
+
+                    if (i == 0 && j == 0)
+                    {
+                        bodyIdA = bodyId;
+                    }
+                    else if (i == 1 && j == 1)
+                    {
+                        // Rests on the base body above, so the pair always has a touching contact
+                        bodyIdB = bodyId;
+                    }
+                }
+            }
+        }
+
+        public static B2Capacity GetSleepCapacity()
+        {
+            return new B2Capacity
+            {
+                staticShapeCount = 1,
+                dynamicShapeCount = BENCHMARK_DEBUG ? 400 : 21000,
+                staticBodyCount = 1,
+                dynamicBodyCount = BENCHMARK_DEBUG ? 400 : 21000,
+                contactCount = BENCHMARK_DEBUG ? 1200 : 68000,
+                arenaByteCount = (BENCHMARK_DEBUG ? 190 : 10000) * 1024,
+            };
+        }
+
+        // Stress tests waking and sleeping.
+        public static SleepData CreateSleep(B2WorldId worldId)
+        {
+            SleepData data = new SleepData();
+            data.bodyIdA = new B2BodyId[SLEEP_PYRAMID_COUNT];
+            data.bodyIdB = new B2BodyId[SLEEP_PYRAMID_COUNT];
+
+            int baseCount = BENCHMARK_DEBUG ? 8 : 60;
+            float extent = 0.5f;
+
+            float baseWidth = 2.0f * extent * baseCount;
+            float pitch = baseWidth + 8.0f * extent;
+            float span = pitch * (SLEEP_PYRAMID_COUNT - 1);
+
+            {
+                B2BodyDef bodyDef = b2DefaultBodyDef();
+                bodyDef.position = new B2Pos(0.0f, -1.0f);
+                B2BodyId groundId = b2CreateBody(worldId, bodyDef);
+
+                B2Polygon box = b2MakeBox(0.5f * span + baseWidth, 1.0f);
+                B2ShapeDef shapeDef = b2DefaultShapeDef();
+                b2CreatePolygonShape(groundId, shapeDef, box);
+            }
+
+            for (int i = 0; i < SLEEP_PYRAMID_COUNT; ++i)
+            {
+                float centerX = -0.5f * span + i * pitch - 0.5f * baseWidth;
+                CreateSleepPyramid(worldId, baseCount, extent, centerX, out data.bodyIdA[i], out data.bodyIdB[i]);
+            }
+
+            return data;
+        }
+
+        public static float StepSleep(SleepData data, B2WorldId worldId, int stepCount)
+        {
+            B2_UNUSED(stepCount);
+
+            for (int i = 0; i < SLEEP_PYRAMID_COUNT; ++i)
+            {
+                if (b2Body_IsAwake(data.bodyIdA[i]) == false)
+                {
+                    // Creating and destroying a joint engages the island splitter
+                    B2FilterJointDef jointDef = b2DefaultFilterJointDef();
+                    jointDef.@base.bodyIdA = data.bodyIdA[i];
+                    jointDef.@base.bodyIdB = data.bodyIdB[i];
+                    B2JointId jointId = b2CreateFilterJoint(worldId, jointDef);
+
+                    // This wakes the island
+                    b2DestroyJoint(jointId);
+
+                    // Only one per step
+                    break;
+                }
+            }
+
+            return 0.0f;
+        }
+
+        // Query benchmark. A sparse grid of static boxes like the cast sample, a pile of dynamic boxes
+        // settling on a ground inside it with a kinematic paddle keeping some of them awake, and a few
+        // static sensors in the pile. Every step runs a fixed set of closest rays, circle casts and box
+        // overlaps, once with the default filter and once with a mask that hits one category in three.
+        // The queries are precomputed so only the tree work lands in the step time.
+        private const int QUERY_COUNT = BENCHMARK_DEBUG ? 100 : 1000;
+
+        // A class because the world queries take the context as an object. One instance is reused for all
+        // the queries of a step so they do not allocate.
+        private sealed class QueryContext
+        {
+            public float fraction;
+            public int overlapCount;
+        }
+
+        // Repeatable is all this needs to be
+        private static float QueryRandom(ref uint state, float lower, float upper)
+        {
+            state = 1664525u * state + 1013904223u;
+            float unit = (float)(state >> 8) * (1.0f / 16777216.0f);
+            return lower + (upper - lower) * unit;
+        }
+
+        public static B2Capacity GetQueriesCapacity()
+        {
+            return new B2Capacity
+            {
+                staticShapeCount = BENCHMARK_DEBUG ? 670 : 28000,
+                dynamicShapeCount = BENCHMARK_DEBUG ? 550 : 2200,
+                staticBodyCount = BENCHMARK_DEBUG ? 670 : 28000,
+                dynamicBodyCount = BENCHMARK_DEBUG ? 560 : 2300,
+                contactCount = BENCHMARK_DEBUG ? 2400 : 9800,
+                arenaByteCount = (BENCHMARK_DEBUG ? 270 : 930) * 1024,
+            };
+        }
+
+        public static QueryBenchmarkData CreateQueries(B2WorldId worldId)
+        {
+            QueryBenchmarkData data = new QueryBenchmarkData();
+            uint state = 1234;
+
+            float extent = BENCHMARK_DEBUG ? 100.0f : 500.0f;
+            int cellCount = BENCHMARK_DEBUG ? 100 : 500;
+            float fill = 0.1f;
+
+            // The pile keeps this region of the grid clear
+            float pileX = 0.4f * extent;
+            float pileY = 0.3f * extent;
+            B2AABB clear = new B2AABB(new Vector2(pileX - 10.0f, pileY - 10.0f), new Vector2(pileX + 50.0f, pileY + 60.0f));
+
+            B2BodyDef bodyDef = b2DefaultBodyDef();
+            B2ShapeDef shapeDef = b2DefaultShapeDef();
+
+            for (int i = 0; i < cellCount; ++i)
+            {
+                float y = (float)i;
+                for (int j = 0; j < cellCount; ++j)
+                {
+                    float x = (float)j;
+
+                    float fillTest = QueryRandom(ref state, 0.0f, 1.0f);
+                    float ratio = QueryRandom(ref state, 1.0f, 5.0f);
+                    float halfWidth = QueryRandom(ref state, 0.05f, 0.25f);
+                    float orientation = QueryRandom(ref state, 0.0f, 1.0f);
+                    int category = (int)QueryRandom(ref state, 0.0f, 2.999f);
+
+                    if (fillTest > fill)
+                    {
+                        continue;
+                    }
+
+                    if (clear.lowerBound.X <= x && x <= clear.upperBound.X && clear.lowerBound.Y <= y && y <= clear.upperBound.Y)
+                    {
+                        continue;
+                    }
+
+                    bodyDef.position = new B2Pos(x, y);
+                    B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+
+                    B2Polygon box = orientation > 0.5f ? b2MakeBox(ratio * halfWidth, halfWidth) : b2MakeBox(halfWidth, ratio * halfWidth);
+                    shapeDef.filter.categoryBits = 1ul << category;
+                    b2CreatePolygonShape(bodyId, shapeDef, box);
+                }
+            }
+
+            shapeDef.filter.categoryBits = 1;
+
+            // Ground for the pile
+            {
+                bodyDef.position = new B2Pos(0.0f, 0.0f);
+                B2BodyId groundId = b2CreateBody(worldId, bodyDef);
+                B2Segment segment = new B2Segment(new Vector2(pileX - 10.0f, pileY), new Vector2(pileX + 50.0f, pileY));
+                b2CreateSegmentShape(groundId, shapeDef, segment);
+            }
+
+            // Static sensors sitting in the pile
+            {
+                B2ShapeDef sensorDef = b2DefaultShapeDef();
+                sensorDef.isSensor = true;
+                B2Polygon sensorBox = b2MakeSquare(2.0f);
+                for (int i = 0; i < 8; ++i)
+                {
+                    bodyDef.position = new B2Pos(pileX + 4.0f * i, pileY + 2.0f);
+                    B2BodyId sensorId = b2CreateBody(worldId, bodyDef);
+                    b2CreatePolygonShape(sensorId, sensorDef, sensorBox);
+                }
+            }
+
+            // The pile, dropped from just above the ground so it settles quickly
+            {
+                int columnCount = BENCHMARK_DEBUG ? 20 : 40;
+                int rowCount = BENCHMARK_DEBUG ? 25 : 50;
+                float spacing = 0.55f;
+                B2Polygon box = b2MakeSquare(0.25f);
+
+                bodyDef.type = B2BodyType.b2_dynamicBody;
+                for (int i = 0; i < rowCount; ++i)
+                {
+                    for (int j = 0; j < columnCount; ++j)
+                    {
+                        bodyDef.position = new B2Pos(pileX + spacing * j, pileY + 1.0f + spacing * i);
+                        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+                        b2CreatePolygonShape(bodyId, shapeDef, box);
+                    }
+                }
+            }
+
+            // Kinematic paddle sweeping through the bottom of the pile
+            {
+                bodyDef.type = B2BodyType.b2_kinematicBody;
+                bodyDef.position = new B2Pos(pileX - 5.0f, pileY + 1.2f);
+                bodyDef.linearVelocity = new Vector2(5.0f, 0.0f);
+                data.paddleId = b2CreateBody(worldId, bodyDef);
+                B2Polygon paddle = b2MakeBox(1.0f, 1.0f);
+                b2CreatePolygonShape(data.paddleId, shapeDef, paddle);
+                data.paddleMinX = pileX - 5.0f;
+                data.paddleMaxX = pileX + 30.0f;
+            }
+
+            // Rays and casts cross the whole world, overlaps are centered on the origins
+            data.origins = new B2Pos[QUERY_COUNT];
+            data.translations = new Vector2[QUERY_COUNT];
+            for (int i = 0; i < QUERY_COUNT; ++i)
+            {
+                float x1 = QueryRandom(ref state, 0.0f, extent);
+                float y1 = QueryRandom(ref state, 0.0f, extent);
+                float x2 = QueryRandom(ref state, 0.0f, extent);
+                float y2 = QueryRandom(ref state, 0.0f, extent);
+                data.origins[i] = new B2Pos(x1, y1);
+                data.translations[i] = new Vector2(x2 - x1, y2 - y1);
+            }
+
+            return data;
+        }
+
+        private static float QueryCastClosest(B2ShapeId shapeId, B2Pos point, Vector2 normal, float fraction, ref QueryContext context)
+        {
+            context.fraction = fraction;
+            return fraction;
+        }
+
+        private static bool QueryOverlapCount(B2ShapeId shapeId, object context)
+        {
+            ((QueryContext)context).overlapCount += 1;
+            return true;
+        }
+
+        public static float StepQueries(QueryBenchmarkData data, B2WorldId worldId, int stepCount)
+        {
+            B2_UNUSED(stepCount);
+
+            // Reverse the paddle at the ends of its sweep
+            B2Pos paddlePosition = b2Body_GetPosition(data.paddleId);
+            if (paddlePosition.X > data.paddleMaxX)
+            {
+                b2Body_SetLinearVelocity(data.paddleId, new Vector2(-5.0f, 0.0f));
+            }
+            else if (paddlePosition.X < data.paddleMinX)
+            {
+                b2Body_SetLinearVelocity(data.paddleId, new Vector2(5.0f, 0.0f));
+            }
+
+            B2ShapeProxy circle = b2MakeProxy(Vector2.Zero, 1, 0.1f);
+            B2AABB aabb = new B2AABB(new Vector2(-5.0f, -5.0f), new Vector2(5.0f, 5.0f));
+            QueryContext context = new QueryContext();
+
+            int hitCount = 0;
+            B2TreeStats stats = new B2TreeStats();
+
+            for (int f = 0; f < 2; ++f)
+            {
+                B2QueryFilter filter = b2DefaultQueryFilter();
+                if (f == 1)
+                {
+                    filter.maskBits = 1;
+                }
+
+                for (int i = 0; i < QUERY_COUNT; ++i)
+                {
+                    B2RayResult result = b2World_CastRayClosest(worldId, data.origins[i], data.translations[i], filter);
+                    stats.nodeVisits += result.nodeVisits;
+                    stats.leafVisits += result.leafVisits;
+                    hitCount += result.hit ? 1 : 0;
+                }
+
+                for (int i = 0; i < QUERY_COUNT; ++i)
+                {
+                    context.fraction = 1.0f;
+                    B2TreeStats castStats = b2World_CastShape(worldId, data.origins[i], ref circle, data.translations[i], filter,
+                        QueryCastClosest, context);
+                    stats.nodeVisits += castStats.nodeVisits;
+                    stats.leafVisits += castStats.leafVisits;
+                    hitCount += context.fraction < 1.0f ? 1 : 0;
+                }
+
+                for (int i = 0; i < QUERY_COUNT; ++i)
+                {
+                    context.overlapCount = 0;
+                    B2TreeStats overlapStats = b2World_OverlapAABB(worldId, data.origins[i], aabb, filter, QueryOverlapCount, context);
+                    stats.nodeVisits += overlapStats.nodeVisits;
+                    stats.leafVisits += overlapStats.leafVisits;
+                    hitCount += context.overlapCount;
+                }
+            }
+
+            data.stats.nodeVisits += stats.nodeVisits;
+            data.stats.leafVisits += stats.leafVisits;
+
+            return (float)hitCount;
+        }
+
+        // Tree cast benchmark. The queries grid goes into a bare dynamic tree one proxy at a time and is
+        // never rebuilt, which is the tree a game runs on. Every step casts the same rays through
+        // the tree at full extent, at 25 units and at 5 units, with the default mask and with
+        // a mask that hits one category in three, then the same directions as box casts. The callback
+        // clips to the tight box, so hits and fraction sums match across builds and nothing but the tree
+        // is in the step time. Full extent rays shrink the fraction as they go, 25 unit rays sit at the
+        // cache edge of this tree, 5 unit rays are the game case.
+        private const int TREE_CAST_RAY_COUNT = BENCHMARK_DEBUG ? 100 : 1000;
+        private const int TREE_CAST_LENGTH_COUNT = 3;
+
+        // Static proxies get the speculative distance twice, once in the shape box and once as the margin
+        private static float TREE_CAST_MARGIN => 2.0f * B2_SPECULATIVE_DISTANCE;
+
+        // The queries benchmark casts a circle of this radius, the tree sees its box
+        private const float TREE_CAST_BOX_EXTENT = 0.1f;
+
+        private struct TreeCastContext
+        {
+            public B2AABB[] tightBoxes;
+            public float fraction;
+        }
+
+        // Entry fraction of a ray into a box, negative for a miss. An origin inside or on the box is a miss,
+        // which matches the polygon cast the world runs, and zero would end the traversal.
+        private static float TreeCastRayBox(in B2AABB box, Vector2 p, Vector2 d, float maxFraction)
+        {
+            float tmin = 0.0f;
+            float tmax = maxFraction;
+
+            if (d.X == 0.0f)
+            {
+                if (p.X < box.lowerBound.X || box.upperBound.X < p.X)
+                {
+                    return -1.0f;
+                }
+            }
+            else
+            {
+                float inv = 1.0f / d.X;
+                float t1 = (box.lowerBound.X - p.X) * inv;
+                float t2 = (box.upperBound.X - p.X) * inv;
+                if (t1 > t2)
+                {
+                    (t1, t2) = (t2, t1);
+                }
+
+                tmin = b2MaxFloat(tmin, t1);
+                tmax = b2MinFloat(tmax, t2);
+                if (tmin > tmax)
+                {
+                    return -1.0f;
+                }
+            }
+
+            if (d.Y == 0.0f)
+            {
+                if (p.Y < box.lowerBound.Y || box.upperBound.Y < p.Y)
+                {
+                    return -1.0f;
+                }
+            }
+            else
+            {
+                float inv = 1.0f / d.Y;
+                float t1 = (box.lowerBound.Y - p.Y) * inv;
+                float t2 = (box.upperBound.Y - p.Y) * inv;
+                if (t1 > t2)
+                {
+                    (t1, t2) = (t2, t1);
+                }
+
+                tmin = b2MaxFloat(tmin, t1);
+                tmax = b2MinFloat(tmax, t2);
+                if (tmin > tmax)
+                {
+                    return -1.0f;
+                }
+            }
+
+            if (tmin <= 0.0f)
+            {
+                return -1.0f;
+            }
+
+            return tmin;
+        }
+
+        private static float TreeCastRayCallback(in B2RayCastInput input, int proxyId, ulong userData, ref TreeCastContext context)
+        {
+            float fraction = TreeCastRayBox(context.tightBoxes[userData], input.origin, input.translation, input.maxFraction);
+            if (fraction < 0.0f)
+            {
+                return -1.0f;
+            }
+
+            context.fraction = fraction;
+            return fraction;
+        }
+
+        // A box sweep against a box is a ray from the cast box center against the target grown by the extents
+        private static float TreeCastBoxCallback(in B2BoxCastInput input, int proxyId, ulong userData, ref TreeCastContext context)
+        {
+            B2AABB tight = context.tightBoxes[userData];
+            Vector2 extents = b2AABB_Extents(input.box);
+            B2AABB grown = new B2AABB(b2Sub(tight.lowerBound, extents), b2Add(tight.upperBound, extents));
+            float fraction = TreeCastRayBox(grown, b2AABB_Center(input.box), input.translation, input.maxFraction);
+            if (fraction < 0.0f)
+            {
+                return -1.0f;
+            }
+
+            context.fraction = fraction;
+            return fraction;
+        }
+
+        private static void TreeCastAddBox(TreeCastData data, Vector2 center, float hx, float hy, ulong categoryBits)
+        {
+            B2AABB tight = new B2AABB(new Vector2(center.X - hx, center.Y - hy), new Vector2(center.X + hx, center.Y + hy));
+            B2AABB fat = new B2AABB(
+                new Vector2(tight.lowerBound.X - TREE_CAST_MARGIN, tight.lowerBound.Y - TREE_CAST_MARGIN),
+                new Vector2(tight.upperBound.X + TREE_CAST_MARGIN, tight.upperBound.Y + TREE_CAST_MARGIN));
+
+            int index = data.proxyCount;
+            data.tightBoxes[index] = tight;
+            data.proxyCount += 1;
+            b2CreateTreeProxy(data.tree, fat, categoryBits, (ulong)index);
+        }
+
+        // The world stays empty, the tree belongs to the returned data
+        public static TreeCastData CreateTreeCast(B2WorldId worldId)
+        {
+            B2_UNUSED(worldId);
+
+            TreeCastData data = new TreeCastData();
+
+            // Same generator and seed as the queries benchmark so the grid matches it
+            uint state = 1234;
+
+            float extent = BENCHMARK_DEBUG ? 100.0f : 500.0f;
+            int cellCount = BENCHMARK_DEBUG ? 100 : 500;
+            float fill = 0.1f;
+
+            // The pile keeps this region of the grid clear
+            float pileX = 0.4f * extent;
+            float pileY = 0.3f * extent;
+            B2AABB clear = new B2AABB(new Vector2(pileX - 10.0f, pileY - 10.0f), new Vector2(pileX + 50.0f, pileY + 60.0f));
+
+            // A tenth of the cells fill, the ground and the sensors come after
+            int proxyCapacity = cellCount * cellCount / 5;
+            data.tightBoxes = new B2AABB[proxyCapacity];
+            data.tree = b2CreateDynamicTree(proxyCapacity);
+
+            for (int i = 0; i < cellCount; ++i)
+            {
+                float y = (float)i;
+                for (int j = 0; j < cellCount; ++j)
+                {
+                    float x = (float)j;
+
+                    float fillTest = QueryRandom(ref state, 0.0f, 1.0f);
+                    float ratio = QueryRandom(ref state, 1.0f, 5.0f);
+                    float halfWidth = QueryRandom(ref state, 0.05f, 0.25f);
+                    float orientation = QueryRandom(ref state, 0.0f, 1.0f);
+                    int category = (int)QueryRandom(ref state, 0.0f, 2.999f);
+
+                    if (fillTest > fill)
+                    {
+                        continue;
+                    }
+
+                    if (clear.lowerBound.X <= x && x <= clear.upperBound.X && clear.lowerBound.Y <= y && y <= clear.upperBound.Y)
+                    {
+                        continue;
+                    }
+
+                    float hx = orientation > 0.5f ? ratio * halfWidth : halfWidth;
+                    float hy = orientation > 0.5f ? halfWidth : ratio * halfWidth;
+                    TreeCastAddBox(data, new Vector2(x, y), hx, hy, 1ul << category);
+                }
+            }
+
+            // Ground for the pile, a degenerate box
+            TreeCastAddBox(data, new Vector2(pileX + 20.0f, pileY), 30.0f, 0.0f, 1);
+
+            // Static sensors sitting in the pile
+            for (int i = 0; i < 8; ++i)
+            {
+                TreeCastAddBox(data, new Vector2(pileX + 4.0f * i, pileY + 2.0f), 2.0f, 2.0f, 1);
+            }
+
+            // Rays cross the whole world, then the same directions cut to the shorter lengths
+            float[] lengths = { 0.0f, 25.0f, 5.0f };
+            data.origins = new Vector2[TREE_CAST_RAY_COUNT];
+            data.translations = new Vector2[TREE_CAST_LENGTH_COUNT][];
+            for (int k = 0; k < TREE_CAST_LENGTH_COUNT; ++k)
+            {
+                data.translations[k] = new Vector2[TREE_CAST_RAY_COUNT];
+            }
+
+            for (int i = 0; i < TREE_CAST_RAY_COUNT; ++i)
+            {
+                float x1 = QueryRandom(ref state, 0.0f, extent);
+                float y1 = QueryRandom(ref state, 0.0f, extent);
+                float x2 = QueryRandom(ref state, 0.0f, extent);
+                float y2 = QueryRandom(ref state, 0.0f, extent);
+                Vector2 t = new Vector2(x2 - x1, y2 - y1);
+                data.origins[i] = new Vector2(x1, y1);
+                data.translations[0][i] = t;
+
+                float length = b2Length(t);
+                for (int k = 1; k < TREE_CAST_LENGTH_COUNT; ++k)
+                {
+                    float scale = length > 0.0f ? lengths[k] / length : 0.0f;
+                    data.translations[k][i] = b2MulSV(scale, t);
+                }
+            }
+
+            return data;
+        }
+
+        public static float StepTreeCast(TreeCastData data, B2WorldId worldId, int stepCount)
+        {
+            B2_UNUSED(worldId, stepCount);
+
+            B2DynamicTree tree = data.tree;
+            B2TreeStats stats = new B2TreeStats();
+            int hitCount = 0;
+
+            TreeCastContext context = new TreeCastContext();
+            context.tightBoxes = data.tightBoxes;
+
+            for (int k = 0; k < TREE_CAST_LENGTH_COUNT; ++k)
+            {
+                Vector2[] translations = data.translations[k];
+
+                for (int m = 0; m < 2; ++m)
+                {
+                    ulong maskBits = m == 0 ? B2_DEFAULT_MASK_BITS : 1;
+
+                    for (int i = 0; i < TREE_CAST_RAY_COUNT; ++i)
+                    {
+                        B2RayCastInput input = new B2RayCastInput(data.origins[i], translations[i], 1.0f);
+                        context.fraction = 1.0f;
+                        B2TreeStats castStats = b2DynamicTree_CastRay(tree, input, maskBits, TreeCastRayCallback, ref context);
+                        stats.nodeVisits += castStats.nodeVisits;
+                        stats.leafVisits += castStats.leafVisits;
+                        hitCount += context.fraction < 1.0f ? 1 : 0;
+                    }
+                }
+
+                for (int i = 0; i < TREE_CAST_RAY_COUNT; ++i)
+                {
+                    Vector2 o = data.origins[i];
+                    B2BoxCastInput input = new B2BoxCastInput();
+                    input.box = new B2AABB(
+                        new Vector2(o.X - TREE_CAST_BOX_EXTENT, o.Y - TREE_CAST_BOX_EXTENT),
+                        new Vector2(o.X + TREE_CAST_BOX_EXTENT, o.Y + TREE_CAST_BOX_EXTENT));
+                    input.translation = translations[i];
+                    input.maxFraction = 1.0f;
+                    context.fraction = 1.0f;
+                    B2TreeStats castStats = b2DynamicTree_CastBox(tree, input, B2_DEFAULT_MASK_BITS, TreeCastBoxCallback, ref context);
+                    stats.nodeVisits += castStats.nodeVisits;
+                    stats.leafVisits += castStats.leafVisits;
+                    hitCount += context.fraction < 1.0f ? 1 : 0;
+                }
+            }
+
+            data.stats.nodeVisits += stats.nodeVisits;
+            data.stats.leafVisits += stats.leafVisits;
+
+            return (float)hitCount;
+        }
+
+        // Tile world benchmark. The TileWorld sample's terrain, a wall of rounded boxes whose height follows
+        // a sine, on a static body every ten columns, with a box stack every twelfth cycle. Each step streams
+        // the terrain, the leftmost ground body is destroyed and a new one continues the sine on the right,
+        // then short rays and box overlaps are cast across the live span. A large static tree under churn,
+        // the shape of a level that streams.
+        private const float TILE_PERIOD = 40.0f;
+        private const int TILE_CYCLE_COUNT = BENCHMARK_DEBUG ? 10 : 600;
+        private const float TILE_GRID_SIZE = 1.0f;
+        private const int TILE_COLUMNS_PER_BODY = 10;
+        private const int TILE_QUERY_COUNT = BENCHMARK_DEBUG ? 50 : 500;
+        private const float TILE_RAY_LENGTH = 25.0f;
+
+        // Ten columns on one body, the column height from the sine at the column's world x
+        private static B2BodyId CreateTileGround(B2WorldId worldId, float xBody)
+        {
+            B2BodyDef bodyDef = b2DefaultBodyDef();
+            bodyDef.position.X = xBody;
+            B2BodyId groundId = b2CreateBody(worldId, bodyDef);
+
+            B2ShapeDef shapeDef = b2DefaultShapeDef();
+            shapeDef.invokeContactCreation = false;
+
+            float omega = 2.0f * B2_PI / TILE_PERIOD;
+            float xShape = 0.0f;
+            for (int i = 0; i < TILE_COLUMNS_PER_BODY; ++i)
+            {
+                // roundf rounds halfway cases away from zero
+                int columnCount = (int)MathF.Round(4.0f * MathF.Cos(omega * (xBody + xShape)), MidpointRounding.AwayFromZero) + 12;
+                float y = 0.0f;
+                for (int j = 0; j < columnCount; ++j)
+                {
+                    B2Polygon square = b2MakeOffsetBox(0.4f * TILE_GRID_SIZE, 0.4f * TILE_GRID_SIZE, new Vector2(xShape, y), b2Rot_identity);
+                    square.radius = 0.1f;
+                    b2CreatePolygonShape(groundId, shapeDef, square);
+                    y += TILE_GRID_SIZE;
+                }
+
+                xShape += TILE_GRID_SIZE;
+            }
+
+            return groundId;
+        }
+
+        public static B2Capacity GetTileWorldCapacity()
+        {
+            return new B2Capacity
+            {
+                staticShapeCount = BENCHMARK_DEBUG ? 5300 : 320000,
+                dynamicShapeCount = BENCHMARK_DEBUG ? 55 : 2200,
+                staticBodyCount = BENCHMARK_DEBUG ? 44 : 2700,
+                dynamicBodyCount = BENCHMARK_DEBUG ? 55 : 2200,
+                contactCount = BENCHMARK_DEBUG ? 200 : 8800,
+                arenaByteCount = (BENCHMARK_DEBUG ? 14 : 1300) * 1024,
+            };
+        }
+
+        public static TileWorldData CreateTileWorld(B2WorldId worldId)
+        {
+            TileWorldData data = new TileWorldData();
+
+            int gridCount = (int)(TILE_CYCLE_COUNT * TILE_PERIOD / TILE_GRID_SIZE);
+            data.groundIds = new B2BodyId[gridCount / TILE_COLUMNS_PER_BODY];
+            data.bodySpan = TILE_COLUMNS_PER_BODY * TILE_GRID_SIZE;
+            data.xLeft = -0.5f * (TILE_CYCLE_COUNT * TILE_PERIOD);
+            data.xNext = data.xLeft;
+            data.groundHead = 0;
+
+            for (int i = 0; i < data.groundIds.Length; ++i)
+            {
+                data.groundIds[i] = CreateTileGround(worldId, data.xNext);
+                data.xNext += data.bodySpan;
+            }
+
+            // Box stacks in the valleys of every twelfth cycle, past the fifth of the span that streams out
+            // during the run
+            B2BodyDef bodyDef = b2DefaultBodyDef();
+            bodyDef.type = B2BodyType.b2_dynamicBody;
+            B2ShapeDef shapeDef = b2DefaultShapeDef();
+            B2Polygon box = b2MakeBox(0.3f, 0.2f);
+
+            for (int cycleIndex = TILE_CYCLE_COUNT / 5; cycleIndex < TILE_CYCLE_COUNT; cycleIndex += 12)
+            {
+                float xBase = (0.5f + cycleIndex) * TILE_PERIOD + data.xLeft;
+                bodyDef.position.X = xBase - 3.0f;
+                for (int i = 0; i < 10; ++i)
+                {
+                    bodyDef.position.Y = 10.0f;
+                    for (int j = 0; j < 5; ++j)
+                    {
+                        B2BodyId bodyId = b2CreateBody(worldId, bodyDef);
+                        b2CreatePolygonShape(bodyId, shapeDef, box);
+                        bodyDef.position.Y += 0.5f;
+                    }
+
+                    bodyDef.position.X += 0.6f;
+                }
+            }
+
+            return data;
+        }
+
+        public static float StepTileWorld(TileWorldData data, B2WorldId worldId, int stepCount)
+        {
+            // Stream one ground body, the leftmost goes and the sine continues on the right
+            b2DestroyBody(data.groundIds[data.groundHead]);
+            data.groundIds[data.groundHead] = CreateTileGround(worldId, data.xNext);
+            data.groundHead = (data.groundHead + 1) % data.groundIds.Length;
+            data.xNext += data.bodySpan;
+            data.xLeft += data.bodySpan;
+
+            // A fresh set of short rays and box overlaps across the live span each step
+            uint state = 1234u + 7919u * (uint)stepCount;
+            float span = data.groundIds.Length * data.bodySpan;
+            B2QueryFilter filter = b2DefaultQueryFilter();
+            B2AABB aabb = new B2AABB(new Vector2(-5.0f, -5.0f), new Vector2(5.0f, 5.0f));
+            QueryContext context = new QueryContext();
+            B2TreeStats stats = new B2TreeStats();
+            int hitCount = 0;
+
+            for (int i = 0; i < TILE_QUERY_COUNT; ++i)
+            {
+                float x = data.xLeft + QueryRandom(ref state, 0.0f, span);
+                float y = QueryRandom(ref state, -2.0f, 18.0f);
+                B2Pos origin = new B2Pos(x, y);
+                float angle = QueryRandom(ref state, 0.0f, 2.0f * B2_PI);
+                Vector2 translation = new Vector2(TILE_RAY_LENGTH * MathF.Cos(angle), TILE_RAY_LENGTH * MathF.Sin(angle));
+
+                B2RayResult result = b2World_CastRayClosest(worldId, origin, translation, filter);
+                stats.nodeVisits += result.nodeVisits;
+                stats.leafVisits += result.leafVisits;
+                hitCount += result.hit ? 1 : 0;
+
+                context.overlapCount = 0;
+                B2TreeStats overlapStats = b2World_OverlapAABB(worldId, origin, aabb, filter, QueryOverlapCount, context);
+                stats.nodeVisits += overlapStats.nodeVisits;
+                stats.leafVisits += overlapStats.leafVisits;
+                hitCount += context.overlapCount;
+            }
+
+            data.stats.nodeVisits += stats.nodeVisits;
+            data.stats.leafVisits += stats.leafVisits;
+
+            return (float)hitCount;
         }
     }
 }

@@ -607,7 +607,6 @@ namespace Box2D.NET
             }
 
             bodySims.data[localIndex].CopyFrom(bodySims.data[lastIndex]);
-            bodySims.data[lastIndex] = new B2BodySim();
             B2Body movedBody = b2Array_Get(ref world.bodies, bodySims.data[localIndex].bodyId);
             B2_ASSERT(movedBody.localIndex == lastIndex);
             movedBody.localIndex = localIndex;

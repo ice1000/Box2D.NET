@@ -7,7 +7,7 @@ namespace Box2D.NET
     /// <summary>
     /// This is used to move islands across solver sets
     /// </summary>
-    public class B2IslandSim
+    public class B2IslandSim : IB2ArraySlot<B2IslandSim>
     {
         public int islandId;
 

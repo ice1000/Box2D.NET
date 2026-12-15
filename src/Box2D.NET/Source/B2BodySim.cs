@@ -10,7 +10,7 @@ namespace Box2D.NET
     /// Body simulation data used for integration of position and velocity
     /// Transform data used for collision and solver preparation.
     /// </summary>
-    public class B2BodySim
+    public class B2BodySim : IB2ArraySlot<B2BodySim>
     {
         /// <summary>
         /// transform for body origin, double translation in large world mode

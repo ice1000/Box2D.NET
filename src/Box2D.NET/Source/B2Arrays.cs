@@ -107,12 +107,20 @@ namespace Box2D.NET
             if (index != a.count - 1)
             {
                 movedIndex = a.count - 1;
-                a.data[index] = a.data[movedIndex];
-
-                // fixed, ikpil
-                if (!typeof(T).IsValueType)
+                if (!typeof(T).IsValueType && a.data[index] is IB2ArraySlot<T> slot)
                 {
-                    a.data[movedIndex] = new T();
+                    // Copy like the C memcpy. The objects stay in their slots and the last one is reused later.
+                    slot.CopyFrom(a.data[movedIndex]);
+                }
+                else
+                {
+                    a.data[index] = a.data[movedIndex];
+
+                    // fixed, ikpil
+                    if (!typeof(T).IsValueType)
+                    {
+                        a.data[movedIndex] = new T();
+                    }
                 }
             }
 

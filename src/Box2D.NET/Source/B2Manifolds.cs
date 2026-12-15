@@ -4,6 +4,7 @@
 
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using static Box2D.NET.B2MathFunction;
 using static Box2D.NET.B2Constants;
 using static Box2D.NET.B2Distances;
@@ -670,7 +671,7 @@ namespace Box2D.NET
         /// <summary>
         /// Find the max separation between poly1 and poly2 using edge normals from poly1.
         /// </summary>
-        internal static float b2FindMaxSeparation(ref int edgeIndex, ref B2Polygon poly1, B2Polygon poly2)
+        internal static float b2FindMaxSeparation(ref int edgeIndex, ref B2Polygon poly1, ref B2Polygon poly2)
         {
             int count1 = poly1.count;
             int count2 = poly2.count;
@@ -728,6 +729,7 @@ namespace Box2D.NET
         ///   clip edges
         /// end
         /// </summary>
+        [SkipLocalsInit]
         public static B2LocalManifold b2CollidePolygons(in B2Polygon polygonA, in B2Polygon polygonB, in B2Transform xf)
         {
             Vector2 origin = polygonA.vertices[0];
@@ -737,7 +739,8 @@ namespace Box2D.NET
             // Shift to the origin in frame A for round-off, a pure translation in A's frame
             B2Transform xfs = new B2Transform(b2Sub(xf.p, origin), xf.q);
 
-            B2Polygon localPolyA = new B2Polygon();
+            // Not zeroed, like the C version: only the first count vertices and normals are read
+            Unsafe.SkipInit(out B2Polygon localPolyA);
             localPolyA.count = polygonA.count;
             localPolyA.radius = polygonA.radius;
             localPolyA.vertices[0] = Vector2Zero;
@@ -749,7 +752,7 @@ namespace Box2D.NET
             }
 
             // Put polyB in polyA's frame to reduce round-off error
-            B2Polygon localPolyB = new B2Polygon();
+            Unsafe.SkipInit(out B2Polygon localPolyB);
             localPolyB.count = polygonB.count;
             localPolyB.radius = polygonB.radius;
             for (int i = 0; i < localPolyB.count; ++i)
@@ -761,14 +764,14 @@ namespace Box2D.NET
             float radius = localPolyA.radius + localPolyB.radius;
 
             int edgeA = 0;
-            float separationA = b2FindMaxSeparation(ref edgeA, ref localPolyA, localPolyB);
+            float separationA = b2FindMaxSeparation(ref edgeA, ref localPolyA, ref localPolyB);
             if (separationA > speculativeDistance + radius)
             {
                 return new B2LocalManifold();
             }
 
             int edgeB = 0;
-            float separationB = b2FindMaxSeparation(ref edgeB, ref localPolyB, localPolyA);
+            float separationB = b2FindMaxSeparation(ref edgeB, ref localPolyB, ref localPolyA);
             if (separationB > speculativeDistance + radius)
             {
                 return new B2LocalManifold();

@@ -9,7 +9,7 @@ namespace Box2D.NET
     /// AABB in the broad-phase (except if filtered). Therefore a contact object may exist
     /// that has no contact points.
     /// </summary>
-    public class B2ContactSim
+    public class B2ContactSim : IB2ArraySlot<B2ContactSim>
     {
         public int contactId;
 

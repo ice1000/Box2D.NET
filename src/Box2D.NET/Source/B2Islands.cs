@@ -77,11 +77,6 @@ namespace Box2D.NET
                 int moveIslandId = set.islandSims.data[lastIndex].islandId;
                 set.islandSims.data[localIndex].CopyFrom(set.islandSims.data[lastIndex]);
                 world.islands.data[moveIslandId].localIndex = localIndex;
-                if (localIndex != lastIndex)
-                {
-                    set.islandSims.data[lastIndex] = new B2IslandSim();
-                }
-
                 set.islandSims.count -= 1;
             }
 
@@ -162,7 +157,7 @@ namespace Box2D.NET
                     B2Contact contact = b2Array_Get(ref world.contacts, link.contactId);
                     contact.islandId = bigIslandId;
                     contact.islandIndex = bigIsland.contacts.count;
-                    b2Array_Push(ref bigIsland.contacts, link.ToCopy());
+                    b2Array_Push(ref bigIsland.contacts, link);
                 }
             }
 
@@ -177,7 +172,7 @@ namespace Box2D.NET
                     B2Joint joint = b2Array_Get(ref world.joints, link.jointId);
                     joint.islandId = bigIslandId;
                     joint.islandIndex = bigIsland.joints.count;
-                    b2Array_Push(ref bigIsland.joints, link.ToCopy());
+                    b2Array_Push(ref bigIsland.joints, link);
                 }
             }
 
@@ -641,7 +636,7 @@ namespace Box2D.NET
 
                 // Ensure the array has the correct capacity
                 B2_VALIDATE(targetIsland.contacts.count < targetIsland.contacts.capacity);
-                b2Array_Push(ref targetIsland.contacts, link.ToCopy());
+                b2Array_Push(ref targetIsland.contacts, link);
             }
 
             // Assign joints to the island of their bodies
@@ -661,7 +656,7 @@ namespace Box2D.NET
 
                 // Ensure the array has the correct capacity
                 B2_VALIDATE(targetIsland.joints.count < targetIsland.joints.capacity);
-                b2Array_Push(ref targetIsland.joints, link.ToCopy());
+                b2Array_Push(ref targetIsland.joints, link);
             }
 
             // Destroy the base island

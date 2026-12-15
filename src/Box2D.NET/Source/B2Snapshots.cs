@@ -211,20 +211,6 @@ namespace Box2D.NET
             s.Raw(ref sim.islandId);
         }
 
-        internal static void b2SnapContactLink(ref B2SnapStream s, B2ContactLink link)
-        {
-            s.Raw(ref link.contactId);
-            s.Raw(ref link.bodyIdA);
-            s.Raw(ref link.bodyIdB);
-        }
-
-        internal static void b2SnapJointLink(ref B2SnapStream s, B2JointLink link)
-        {
-            s.Raw(ref link.jointId);
-            s.Raw(ref link.bodyIdA);
-            s.Raw(ref link.bodyIdB);
-        }
-
         // Solver set: setIndex + 5 arrays
         internal static void b2SnapSolverSet(ref B2SnapStream s, B2SolverSet set)
         {
@@ -278,8 +264,8 @@ namespace Box2D.NET
             s.Raw(ref island.islandId);
             s.Raw(ref island.constraintRemoveCount);
             b2SnapPodArray(ref s, ref island.bodies);
-            b2SnapObjectArray(ref s, ref island.contacts, b2SnapContactLink);
-            b2SnapObjectArray(ref s, ref island.joints, b2SnapJointLink);
+            b2SnapPodArray(ref s, ref island.contacts);
+            b2SnapPodArray(ref s, ref island.joints);
         }
 
         // Array of values that hold no references: count then raw bytes
@@ -385,8 +371,8 @@ namespace Box2D.NET
             Mix(B2SnapSize<B2JointSim>.Get(b2SnapJointSim));
             Mix(B2SnapSize<B2Island>.Get(b2SnapIsland));
             Mix(B2SnapSize<B2IslandSim>.Get(b2SnapIslandSim));
-            Mix(B2SnapSize<B2ContactLink>.Get(b2SnapContactLink));
-            Mix(B2SnapSize<B2JointLink>.Get(b2SnapJointLink));
+            Mix(Unsafe.SizeOf<B2ContactLink>());
+            Mix(Unsafe.SizeOf<B2JointLink>());
             Mix(B2SnapSize<B2Sensor>.Get(b2SnapSensor));
             Mix(B2SnapSize<B2SolverSet>.Get(b2SnapSolverSet));
             Mix(Unsafe.SizeOf<B2Visitor>());

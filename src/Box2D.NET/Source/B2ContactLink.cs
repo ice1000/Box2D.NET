@@ -8,20 +8,10 @@ namespace Box2D.NET
     /// Cached contact data stored in the island for fast contiguous iteration.
     /// Avoids touching b2Contact during union-find in b2SplitIsland.
     /// </summary>
-    public class B2ContactLink
+    public struct B2ContactLink
     {
         public int contactId;
         public int bodyIdA;
         public int bodyIdB;
-
-        public B2ContactLink ToCopy()
-        {
-            var copy = new B2ContactLink();
-            copy.contactId = contactId;
-            copy.bodyIdA = bodyIdA;
-            copy.bodyIdB = bodyIdB;
-
-            return copy;
-        }
     }
 }

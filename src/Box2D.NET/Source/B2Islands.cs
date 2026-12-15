@@ -441,10 +441,14 @@ namespace Box2D.NET
 
             // No lock is needed because I ensure the allocator is not used while this task is active.
             // Allocate contactCounts and jointCounts before ranks so ranks can be freed first (LIFO arena).
-            ArraySegment<int> parents = b2StackAlloc<int>(alloc, baseBodyCount, "parents");
-            ArraySegment<int> contactCounts = b2StackAlloc<int>(alloc, baseBodyCount, "contact counts");
-            ArraySegment<int> jointCounts = b2StackAlloc<int>(alloc, baseBodyCount, "joint counts");
-            ArraySegment<int> ranks = b2StackAlloc<int>(alloc, baseBodyCount, "ranks");
+            ArraySegment<int> parentsMem = b2StackAlloc<int>(alloc, baseBodyCount, "parents");
+            Span<int> parents = parentsMem;
+            ArraySegment<int> contactCountsMem = b2StackAlloc<int>(alloc, baseBodyCount, "contact counts");
+            Span<int> contactCounts = contactCountsMem;
+            ArraySegment<int> jointCountsMem = b2StackAlloc<int>(alloc, baseBodyCount, "joint counts");
+            Span<int> jointCounts = jointCountsMem;
+            ArraySegment<int> ranksMem = b2StackAlloc<int>(alloc, baseBodyCount, "ranks");
+            Span<int> ranks = ranksMem;
             for (int i = 0; i < baseBodyCount; ++i)
             {
                 parents[i] = i;
@@ -514,8 +518,8 @@ namespace Box2D.NET
             }
 
             // Done with ranks
-            b2StackFree(alloc, ranks);
-            ranks = null;
+            b2StackFree(alloc, ranksMem);
+            ranks = default;
 
             // Flatten all parent indices and count connected components.
             int componentCount = 0;
@@ -532,9 +536,9 @@ namespace Box2D.NET
             if (componentCount == 1)
             {
                 baseIsland.constraintRemoveCount = 0;
-                b2StackFree(alloc, jointCounts);
-                b2StackFree(alloc, contactCounts);
-                b2StackFree(alloc, parents);
+                b2StackFree(alloc, jointCountsMem);
+                b2StackFree(alloc, contactCountsMem);
+                b2StackFree(alloc, parentsMem);
                 return;
             }
 
@@ -555,15 +559,19 @@ namespace Box2D.NET
             baseIsland = null;
 
             // Map from body index to new island index. Only set for root bodies.
-            ArraySegment<int> rootMap = b2StackAlloc<int>(alloc, baseBodyCount, "root map");
+            ArraySegment<int> rootMapMem = b2StackAlloc<int>(alloc, baseBodyCount, "root map");
+            Span<int> rootMap = rootMapMem;
             for (int i = 0; i < baseBodyCount; ++i)
             {
                 rootMap[i] = B2_NULL_INDEX;
             }
 
-            ArraySegment<int> componentBodyCounts = b2StackAlloc<int>(alloc, componentCount, "component body counts");
-            ArraySegment<int> componentContactCounts = b2StackAlloc<int>(alloc, componentCount, "component contact counts");
-            ArraySegment<int> componentJointCounts = b2StackAlloc<int>(alloc, componentCount, "component joint counts");
+            ArraySegment<int> componentBodyCountsMem = b2StackAlloc<int>(alloc, componentCount, "component body counts");
+            Span<int> componentBodyCounts = componentBodyCountsMem;
+            ArraySegment<int> componentContactCountsMem = b2StackAlloc<int>(alloc, componentCount, "component contact counts");
+            Span<int> componentContactCounts = componentContactCountsMem;
+            ArraySegment<int> componentJointCountsMem = b2StackAlloc<int>(alloc, componentCount, "component joint counts");
+            Span<int> componentJointCounts = componentJointCountsMem;
             int islandCount = 0;
 
             // Find the root body for each body and create islands as needed.
@@ -586,7 +594,8 @@ namespace Box2D.NET
             B2_ASSERT(islandCount == componentCount);
 
             // Map from new island index to island id
-            ArraySegment<int> islandIds = b2StackAlloc<int>(alloc, islandCount, "island ids");
+            ArraySegment<int> islandIdsMem = b2StackAlloc<int>(alloc, islandCount, "island ids");
+            Span<int> islandIds = islandIdsMem;
 
             // Create new islands and reserve body/contact/joint arrays
             for (int i = 0; i < islandCount; ++i)
@@ -668,14 +677,14 @@ namespace Box2D.NET
             b2Free(baseJoints, baseJointCapacity);
 
             // Free arena items in LIFO order
-            b2StackFree(alloc, islandIds);
-            b2StackFree(alloc, componentJointCounts);
-            b2StackFree(alloc, componentContactCounts);
-            b2StackFree(alloc, componentBodyCounts);
-            b2StackFree(alloc, rootMap);
-            b2StackFree(alloc, jointCounts);
-            b2StackFree(alloc, contactCounts);
-            b2StackFree(alloc, parents);
+            b2StackFree(alloc, islandIdsMem);
+            b2StackFree(alloc, componentJointCountsMem);
+            b2StackFree(alloc, componentContactCountsMem);
+            b2StackFree(alloc, componentBodyCountsMem);
+            b2StackFree(alloc, rootMapMem);
+            b2StackFree(alloc, jointCountsMem);
+            b2StackFree(alloc, contactCountsMem);
+            b2StackFree(alloc, parentsMem);
         }
 
         /// <summary>

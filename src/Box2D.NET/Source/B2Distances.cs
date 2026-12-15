@@ -220,10 +220,12 @@ namespace Box2D.NET
             return bestIndex;
         }
 
+        [SkipLocalsInit]
         public static B2Simplex b2MakeSimplexFromCache(in B2SimplexCache cache, in B2ShapeProxy proxyA, in B2ShapeProxy proxyB)
         {
             B2_ASSERT(cache.count <= 3);
-            B2Simplex s = new B2Simplex();
+            // Not zeroed, like the C version: only the first count vertices are read
+            Unsafe.SkipInit(out B2Simplex s);
 
             // Copy data from cache.
             s.count = cache.count;
@@ -483,6 +485,7 @@ namespace Box2D.NET
         /// b2SimplexCache cache is input/output. On the first call set b2SimplexCache.count to zero.
         /// The underlying GJK algorithm may be debugged by passing in debug simplexes and capacity. You may pass in NULL and 0 for these.
         /// </summary>
+        [SkipLocalsInit]
         public static B2DistanceOutput b2ComputeShapeDistance(ref B2DistanceInput input, ref B2SimplexCache cache, Span<B2Simplex> simplexes, int simplexCapacity)
         {
             B2_UNUSED(simplexes, simplexCapacity);
@@ -496,7 +499,8 @@ namespace Box2D.NET
 
             // Get proxyB in frame A to avoid further transforms in the main loop.
             // This is still a performance gain at 8 points.
-            B2ShapeProxy localProxyB = new B2ShapeProxy();
+            // Not zeroed, like the C version: only the first count points are read
+            Unsafe.SkipInit(out B2ShapeProxy localProxyB);
             {
                 localProxyB.count = input.proxyB.count;
                 localProxyB.radius = input.proxyB.radius;
@@ -1140,7 +1144,7 @@ namespace Box2D.NET
         }
 
         //
-        static float b2EvaluateSeparation(B2SeparationFunction f, int indexA, int indexB, float t)
+        static float b2EvaluateSeparation(in B2SeparationFunction f, int indexA, int indexB, float t)
         {
             B2Transform xfA = b2GetSweepTransform(f.sweepA, t);
             B2Transform xfB = b2GetSweepTransform(f.sweepB, t);

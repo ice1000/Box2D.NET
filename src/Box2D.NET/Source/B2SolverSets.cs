@@ -61,7 +61,7 @@ namespace Box2D.NET
             int bodyCount = set.bodySims.count;
             for (int i = 0; i < bodyCount; ++i)
             {
-                B2BodySim simSrc = set.bodySims.data[i];
+                ref B2BodySim simSrc = ref set.bodySims.data[i];
 
                 B2Body body = bodies[simSrc.bodyId];
                 B2_ASSERT(body.setIndex == setIndex);
@@ -100,7 +100,7 @@ namespace Box2D.NET
                         if (contact.setIndex == (int)B2SolverSetType.b2_awakeSet)
                         {
                             B2_ASSERT(contact.colorIndex == B2_NULL_INDEX);
-                            B2ContactSim awakeContactSim2 = b2Array_Get(ref awakeSet.contactSims, contact.localIndex);
+                            ref B2ContactSim awakeContactSim2 = ref b2Array_Get(ref awakeSet.contactSims, contact.localIndex);
                             if (edgeIndex == 0)
                             {
                                 awakeContactSim2.encodedBodySimA = encodedBodySimIndex;
@@ -115,7 +115,7 @@ namespace Box2D.NET
                     }
 
                     int localIndex = contact.localIndex;
-                    B2ContactSim contactSim = b2Array_Get(ref disabledSet.contactSims, localIndex);
+                    ref B2ContactSim contactSim = ref b2Array_Get(ref disabledSet.contactSims, localIndex);
 
                     B2_ASSERT((contact.flags & (int)B2ContactFlags.b2_contactTouchingFlag) == 0 && contactSim.manifold.pointCount == 0);
 
@@ -138,7 +138,7 @@ namespace Box2D.NET
                     if (movedLocalIndex != B2_NULL_INDEX)
                     {
                         // fix moved element
-                        B2ContactSim movedContactSim = disabledSet.contactSims.data[localIndex];
+                        ref B2ContactSim movedContactSim = ref disabledSet.contactSims.data[localIndex];
                         B2Contact movedContact = b2Array_Get(ref world.contacts, movedContactSim.contactId);
                         B2_ASSERT(movedContact.localIndex == movedLocalIndex);
                         movedContact.localIndex = localIndex;
@@ -151,7 +151,7 @@ namespace Box2D.NET
                 int contactCount = set.contactSims.count;
                 for (int i = 0; i < contactCount; ++i)
                 {
-                    B2ContactSim contactSim = set.contactSims.data[i];
+                    ref B2ContactSim contactSim = ref set.contactSims.data[i];
                     B2Contact contact = b2Array_Get(ref world.contacts, contactSim.contactId);
                     B2_ASSERT(0 != (contact.flags & (int)B2ContactFlags.b2_contactTouchingFlag));
                     B2_ASSERT(0 != (contactSim.simFlags & (int)B2ContactFlags.b2_simTouchingFlag));
@@ -271,7 +271,7 @@ namespace Box2D.NET
                     }
 
                     int awakeBodyIndex = body.localIndex;
-                    B2BodySim awakeSim = b2Array_Get(ref awakeSet.bodySims, awakeBodyIndex);
+                    ref B2BodySim awakeSim = ref b2Array_Get(ref awakeSet.bodySims, awakeBodyIndex);
                     awakeSim.flags &= ~(uint)B2BodyFlags.b2_bodyTransientFlags;
 
                     // move body sim to sleep set
@@ -315,7 +315,7 @@ namespace Box2D.NET
                         }
 
                         int localIndex = contact.localIndex;
-                        B2ContactSim contactSim = b2Array_Get(ref awakeSet.contactSims, localIndex);
+                        ref B2ContactSim contactSim = ref b2Array_Get(ref awakeSet.contactSims, localIndex);
 
                         if (edgeIndex == 0)
                         {
@@ -350,7 +350,7 @@ namespace Box2D.NET
                         if (movedLocalIndex != B2_NULL_INDEX)
                         {
                             // fix moved element
-                            B2ContactSim movedContactSim = awakeSet.contactSims.data[localIndex];
+                            ref B2ContactSim movedContactSim = ref awakeSet.contactSims.data[localIndex];
                             B2Contact movedContact = b2Array_Get(ref world.contacts, movedContactSim.contactId);
                             B2_ASSERT(movedContact.localIndex == movedLocalIndex);
                             movedContact.localIndex = localIndex;
@@ -383,7 +383,7 @@ namespace Box2D.NET
                     }
 
                     int localIndex = contact.localIndex;
-                    B2ContactSim awakeContactSim = b2Array_Get(ref color.contactSims, localIndex);
+                    ref B2ContactSim awakeContactSim = ref b2Array_Get(ref color.contactSims, localIndex);
 
                     int sleepContactIndex = sleepSet.contactSims.count;
                     ref B2ContactSim sleepContactSim = ref b2Array_Emplace(ref sleepSet.contactSims);
@@ -397,7 +397,7 @@ namespace Box2D.NET
                     if (movedLocalIndex != B2_NULL_INDEX)
                     {
                         // fix moved element
-                        B2ContactSim movedContactSim = color.contactSims.data[localIndex];
+                        ref B2ContactSim movedContactSim = ref color.contactSims.data[localIndex];
                         B2Contact movedContact = b2Array_Get(ref world.contacts, movedContactSim.contactId);
                         B2_ASSERT(movedContact.localIndex == movedLocalIndex);
                         movedContact.localIndex = localIndex;
@@ -518,7 +518,7 @@ namespace Box2D.NET
                 int bodyCount = set2.bodySims.count;
                 for (int i = 0; i < bodyCount; ++i)
                 {
-                    B2BodySim simSrc = set2.bodySims.data[i];
+                    ref B2BodySim simSrc = ref set2.bodySims.data[i];
 
                     B2Body body = bodies[simSrc.bodyId];
                     B2_ASSERT(body.setIndex == setId2);
@@ -536,7 +536,7 @@ namespace Box2D.NET
                 int contactCount = set2.contactSims.count;
                 for (int i = 0; i < contactCount; ++i)
                 {
-                    B2ContactSim contactSrc = set2.contactSims.data[i];
+                    ref B2ContactSim contactSrc = ref set2.contactSims.data[i];
 
                     B2Contact contact = b2Array_Get(ref world.contacts, contactSrc.contactId);
                     B2_ASSERT(contact.setIndex == setId2);
@@ -628,7 +628,7 @@ namespace Box2D.NET
             B2_ASSERT(body.headContactKey == B2_NULL_INDEX);
 
             int sourceIndex = body.localIndex;
-            B2BodySim sourceSim = b2Array_Get(ref sourceSet.bodySims, sourceIndex);
+            ref B2BodySim sourceSim = ref b2Array_Get(ref sourceSet.bodySims, sourceIndex);
 
             int targetIndex = targetSet.bodySims.count;
             ref B2BodySim targetSim = ref b2Array_Emplace(ref targetSet.bodySims);

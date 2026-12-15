@@ -209,8 +209,7 @@ public class B2BodiesTest
 
         // Test case 1: Get simulation state for valid body
         {
-            B2BodySim sim = b2GetBodySim(world, body);
-            Assert.That(sim, Is.Not.Null, "Simulation state should not be null");
+            ref B2BodySim sim = ref b2GetBodySim(world, body);
             Assert.That(sim.transform.p.X, Is.EqualTo(1.0f), "Position X should match initial value");
             Assert.That(sim.transform.p.Y, Is.EqualTo(2.0f), "Position Y should match initial value");
             Assert.That(sim.center.X, Is.EqualTo(1.0f), "Center X should match initial position");

@@ -1462,7 +1462,7 @@ namespace Box2D.NET
                 B2Contact contact = b2Array_Get(ref world.contacts, contactId);
                 if (contact.shapeIdA == shape.id || contact.shapeIdB == shape.id)
                 {
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                     contactSim.simFlags &= ~(uint)B2ContactFlags.b2_simRelativeTransformValid;
                 }
 
@@ -1785,7 +1785,7 @@ namespace Box2D.NET
                         contact.flags &= ~(uint)B2ContactFlags.b2_contactRecycleFlag;
                     }
 
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
 
                     if (recycle)
                     {
@@ -2142,7 +2142,7 @@ namespace Box2D.NET
                     contactData[index].shapeIdA = new B2ShapeId(shapeA.id + 1, shapeId.world0, shapeA.generation);
                     contactData[index].shapeIdB = new B2ShapeId(shapeB.id + 1, shapeId.world0, shapeB.generation);
 
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                     contactData[index].manifold = contactSim.manifold;
                     index += 1;
                 }
@@ -2342,7 +2342,7 @@ namespace Box2D.NET
 
             B2_ASSERT(body.setIndex == (int)B2SolverSetType.b2_awakeSet);
 
-            B2BodySim sim = b2GetBodySim(world, body);
+            ref B2BodySim sim = ref b2GetBodySim(world, body);
             ref B2BodyState state = ref b2GetBodyState(world, body, out _);
             B2WorldTransform transform = sim.transform;
 
@@ -2828,7 +2828,7 @@ namespace Box2D.NET
 
             B2_ASSERT(body.setIndex == (int)B2SolverSetType.b2_awakeSet);
 
-            B2BodySim sim = b2GetBodySim(world, body);
+            ref B2BodySim sim = ref b2GetBodySim(world, body);
             ref B2BodyState state = ref b2GetBodyState(world, body, out _);
 
             float displacedMass = density * submerged.mass;

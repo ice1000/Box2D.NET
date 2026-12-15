@@ -401,7 +401,7 @@ namespace Box2D.NET
             return simdBody;
         }
 
-        private static readonly B2ContactSim b2_zeroContactSim = new B2ContactSim();
+        private static B2ContactSim b2_zeroContactSim;
 
         /// <summary>
         /// Prepare wide contact constraints. Lanes are filled one contact at a time, like the C version.
@@ -461,10 +461,10 @@ namespace Box2D.NET
                     for (int j = 0; j < WIDTH; ++j)
                     {
                         int contactIndex = laneBase + j;
-                        B2ContactSim c;
+                        ref B2ContactSim c = ref b2_zeroContactSim;
                         if (contactIndex < colorContactCount)
                         {
-                            c = contactSims[contactIndex];
+                            c = ref contactSims[contactIndex];
 
                             // index base-1
                             cw.indexA[j] = b2DecodeAwakeIndex(c.encodedBodySimA) + 1;
@@ -486,7 +486,7 @@ namespace Box2D.NET
                         else
                         {
                             // Unused lanes read zeros, like the 4-wide solver. Their indices were cleared in setup.
-                            c = b2_zeroContactSim;
+                            c = ref b2_zeroContactSim;
                         }
 
                         b2LaneW(ref cw.invMassA, j) = c.invMassA;
@@ -1202,7 +1202,7 @@ namespace Box2D.NET
                             break;
                         }
 
-                        B2ContactSim contactSim = contactSims[contactIndex];
+                        ref B2ContactSim contactSim = ref contactSims[contactIndex];
                         ref B2Manifold m = ref contactSim.manifold;
                         m.rollingImpulse = b2GetLaneW(in c.rollingImpulse, laneIndex);
 

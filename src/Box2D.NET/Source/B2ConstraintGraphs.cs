@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 Erin Catto
+﻿// SPDX-FileCopyrightText: 2023 Erin Catto
 // SPDX-FileCopyrightText: 2025 Ikpil Choi(ikpil@naver.com)
 // SPDX-License-Identifier: MIT
 
@@ -109,7 +109,7 @@ namespace Box2D.NET
         /// Contacts are always created as non-touching. They get moved into the constraint
         /// graph once they are found to be touching.
         /// </summary>
-        internal static void b2AddContactToGraph(B2World world, B2ContactSim contactSim, B2Contact contact)
+        internal static void b2AddContactToGraph(B2World world, in B2ContactSim contactSim, B2Contact contact)
         {
             B2_ASSERT(contactSim.manifold.pointCount > 0);
             B2_ASSERT(0 != (contactSim.simFlags & (uint)B2ContactFlags.b2_simTouchingFlag));
@@ -204,7 +204,7 @@ namespace Box2D.NET
                 int localIndex = bodyA.localIndex;
                 newContact.encodedBodySimA = localIndex;
 
-                B2BodySim bodySimA = b2Array_Get(ref awakeSet.bodySims, localIndex);
+                ref B2BodySim bodySimA = ref b2Array_Get(ref awakeSet.bodySims, localIndex);
                 newContact.invMassA = bodySimA.invMass;
                 newContact.invIA = bodySimA.invInertia;
             }
@@ -223,7 +223,7 @@ namespace Box2D.NET
                 int localIndex = bodyB.localIndex;
                 newContact.encodedBodySimB = localIndex;
 
-                B2BodySim bodySimB = b2Array_Get(ref awakeSet.bodySims, localIndex);
+                ref B2BodySim bodySimB = ref b2Array_Get(ref awakeSet.bodySims, localIndex);
                 newContact.invMassB = bodySimB.invMass;
                 newContact.invIB = bodySimB.invInertia;
             }
@@ -247,7 +247,7 @@ namespace Box2D.NET
             if (movedIndex != B2_NULL_INDEX)
             {
                 // Fix index on swapped contact
-                B2ContactSim movedContactSim = color.contactSims.data[localIndex];
+                ref B2ContactSim movedContactSim = ref color.contactSims.data[localIndex];
 
                 // Fix moved contact
                 int movedId = movedContactSim.contactId;

@@ -102,7 +102,7 @@ namespace Box2D.NET
 
             for (int i = block.startIndex; i < block.startIndex + block.count; ++i)
             {
-                B2BodySim sim = sims[i];
+                ref B2BodySim sim = ref sims[i];
                 ref B2BodyState state = ref states[i];
 
                 Vector2 v = state.linearVelocity;
@@ -194,7 +194,7 @@ namespace Box2D.NET
 
             ref B2ContinuousContext continuousContext = ref context;
             B2Shape fastShape = continuousContext.fastShape;
-            B2BodySim fastBodySim = continuousContext.fastBodySim;
+            ref B2BodySim fastBodySim = ref continuousContext.fastBodySim;
 
             B2_ASSERT(fastShape.sensorIndex == B2_NULL_INDEX);
 
@@ -231,7 +231,7 @@ namespace Box2D.NET
 
             B2Body body = b2Array_Get(ref world.bodies, shape.bodyId);
 
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             B2_ASSERT(body.type == B2BodyType.b2_staticBody || 0 != (fastBodySim.flags & (uint)B2BodyFlags.b2_isBullet));
 
             // Skip bullets
@@ -465,7 +465,7 @@ namespace Box2D.NET
             b2TracyCZoneNC(B2TracyCZone.ccd, "CCD", B2HexColor.b2_colorDarkGoldenRod, true);
 
             B2SolverSet awakeSet = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
-            B2BodySim fastBodySim = b2Array_Get(ref awakeSet.bodySims, bodySimIndex);
+            ref B2BodySim fastBodySim = ref b2Array_Get(ref awakeSet.bodySims, bodySimIndex);
             B2_VALIDATE(0 != (fastBodySim.flags & (uint)B2BodyFlags.b2_isFast));
 
             // Re-center the sweep on the fast body so the TOI and the swept query stay in float precision
@@ -686,7 +686,7 @@ namespace Box2D.NET
             for (int simIndex = startIndex; simIndex < endIndex; ++simIndex)
             {
                 ref B2BodyState state = ref states[simIndex];
-                B2BodySim sim = sims[simIndex];
+                ref B2BodySim sim = ref sims[simIndex];
 
                 Vector2 v = state.linearVelocity;
                 float w = state.angularVelocity;
@@ -1867,7 +1867,7 @@ namespace Box2D.NET
                             B2_ASSERT(contact.colorIndex != B2_NULL_INDEX);
                             B2_ASSERT(contact.localIndex != B2_NULL_INDEX);
 
-                            B2ContactSim contactSim = colors[contact.colorIndex].contactSims.data[contact.localIndex];
+                            ref B2ContactSim contactSim = ref colors[contact.colorIndex].contactSims.data[contact.localIndex];
 
                             B2ContactHitEvent @event = new B2ContactHitEvent();
                             @event.approachSpeed = threshold;
@@ -1905,12 +1905,12 @@ namespace Box2D.NET
                                 B2Body bodyB = b2Array_Get(ref world.bodies, shapeB.bodyId);
                                 if (bodyA.type != B2BodyType.b2_staticBody && bodyB.type == B2BodyType.b2_staticBody)
                                 {
-                                    B2BodySim bodySimB = b2GetBodySim(world, bodyB);
+                                    ref B2BodySim bodySimB = ref b2GetBodySim(world, bodyB);
                                     @event.point = b2OffsetPos(bodySimB.center, bestPoint.anchorB);
                                 }
                                 else
                                 {
-                                    B2BodySim bodySimA = b2GetBodySim(world, bodyA);
+                                    ref B2BodySim bodySimA = ref b2GetBodySim(world, bodyA);
                                     @event.point = b2OffsetPos(bodySimA.center, bestPoint.anchorA);
                                 }
 
@@ -1986,7 +1986,7 @@ namespace Box2D.NET
                 // This loop has non-deterministic order but it shouldn't affect the result.
                 for (int i = 0; i < bulletBodyCount; ++i)
                 {
-                    B2BodySim bulletBodySim = bodySimArray[bulletBodySimIndices[i]];
+                    ref B2BodySim bulletBodySim = ref bodySimArray[bulletBodySimIndices[i]];
 
                     // It is worth tracking this flag because bullets may be moving slowly.
                     if ((bulletBodySim.flags & (uint)B2BodyFlags.b2_enlargeBulletBounds) == 0)

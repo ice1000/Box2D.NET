@@ -774,7 +774,7 @@ namespace Box2D.NET
                     continue;
                 }
 
-                B2BodySim sim = b2GetBodySim(world, body);
+                ref B2BodySim sim = ref b2GetBodySim(world, body);
                 Mix(sim.transform.p.X);
                 Mix(sim.transform.p.Y);
                 Mix(sim.transform.q.c);

@@ -241,7 +241,7 @@ namespace Box2D.NET
             Unsafe.WriteUnaligned(ref Unsafe.As<B2BodyState, byte>(ref Unsafe.Add(ref s0, index)), value);
         }
 
-        private static readonly B2ContactSim b2_zeroContactSim = new B2ContactSim();
+        private static B2ContactSim b2_zeroContactSim;
 
         /// <summary>
         /// Prepare wide contact constraints.
@@ -301,7 +301,7 @@ namespace Box2D.NET
                         int contactIndex = WIDTH * localWideIndex + laneIndex;
                         if (contactIndex < colorContactCount)
                         {
-                            B2ContactSim c = contactSims[contactIndex];
+                            ref B2ContactSim c = ref contactSims[contactIndex];
 
                             // index base-1
                             cw.indexA[laneIndex] = b2DecodeAwakeIndex(c.encodedBodySimA) + 1;
@@ -319,10 +319,10 @@ namespace Box2D.NET
                     }
 
                     int laneBase = WIDTH * localWideIndex;
-                    B2ContactSim l0 = laneBase + 0 < colorContactCount ? contactSims[laneBase + 0] : b2_zeroContactSim;
-                    B2ContactSim l1 = laneBase + 1 < colorContactCount ? contactSims[laneBase + 1] : b2_zeroContactSim;
-                    B2ContactSim l2 = laneBase + 2 < colorContactCount ? contactSims[laneBase + 2] : b2_zeroContactSim;
-                    B2ContactSim l3 = laneBase + 3 < colorContactCount ? contactSims[laneBase + 3] : b2_zeroContactSim;
+                    ref B2ContactSim l0 = ref laneBase + 0 < colorContactCount ? ref contactSims[laneBase + 0] : ref b2_zeroContactSim;
+                    ref B2ContactSim l1 = ref laneBase + 1 < colorContactCount ? ref contactSims[laneBase + 1] : ref b2_zeroContactSim;
+                    ref B2ContactSim l2 = ref laneBase + 2 < colorContactCount ? ref contactSims[laneBase + 2] : ref b2_zeroContactSim;
+                    ref B2ContactSim l3 = ref laneBase + 3 < colorContactCount ? ref contactSims[laneBase + 3] : ref b2_zeroContactSim;
 
                     cw.invMassA = b2SetW(l0.invMassA, l1.invMassA, l2.invMassA, l3.invMassA);
                     cw.invMassB = b2SetW(l0.invMassB, l1.invMassB, l2.invMassB, l3.invMassB);
@@ -1069,7 +1069,7 @@ namespace Box2D.NET
                             break;
                         }
 
-                        B2ContactSim contactSim = contactSims[contactIndex];
+                        ref B2ContactSim contactSim = ref contactSims[contactIndex];
                         ref B2Manifold m = ref contactSim.manifold;
                         m.rollingImpulse = b2GetLaneW(in rollingImpulse, laneIndex);
 

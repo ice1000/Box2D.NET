@@ -54,12 +54,12 @@ namespace Box2D.NET
             public uint flags; // B2_SNAP_FLAG_*, keeps 16-byte alignment
         }
 
-        private delegate void b2SnapVisitFcn<T>(ref B2SnapStream s, T value);
+        private delegate void b2SnapVisitFcn<T>(ref B2SnapStream s, ref T value);
 
         // Per element visitors. Host user data is host wiring, not simulation state, so it is never written and
         // reads back empty. Any new field must be added here.
 
-        internal static void b2SnapBody(ref B2SnapStream s, B2Body body)
+        internal static void b2SnapBody(ref B2SnapStream s, ref B2Body body)
         {
             s.Raw(ref body.setIndex);
             s.Raw(ref body.localIndex);
@@ -85,7 +85,7 @@ namespace Box2D.NET
             s.String(ref body.name);
         }
 
-        internal static void b2SnapBodySim(ref B2SnapStream s, B2BodySim sim)
+        internal static void b2SnapBodySim(ref B2SnapStream s, ref B2BodySim sim)
         {
             s.Raw(ref sim.transform);
             s.Raw(ref sim.center);
@@ -105,7 +105,7 @@ namespace Box2D.NET
             s.Raw(ref sim.flags);
         }
 
-        internal static void b2SnapShape(ref B2SnapStream s, B2Shape shape)
+        internal static void b2SnapShape(ref B2SnapStream s, ref B2Shape shape)
         {
             s.Raw(ref shape.id);
             s.Raw(ref shape.bodyId);
@@ -129,7 +129,7 @@ namespace Box2D.NET
             s.Raw(ref shape.enablePreSolveEvents);
         }
 
-        internal static void b2SnapContact(ref B2SnapStream s, B2Contact contact)
+        internal static void b2SnapContact(ref B2SnapStream s, ref B2Contact contact)
         {
             s.Raw(ref contact.edges);
             s.Raw(ref contact.islandId);
@@ -144,7 +144,7 @@ namespace Box2D.NET
             s.Raw(ref contact.generation);
         }
 
-        internal static void b2SnapContactSim(ref B2SnapStream s, B2ContactSim sim)
+        internal static void b2SnapContactSim(ref B2SnapStream s, ref B2ContactSim sim)
         {
             s.Raw(ref sim.contactId);
             s.Raw(ref sim.cachedRotationA);
@@ -171,7 +171,7 @@ namespace Box2D.NET
             s.Raw(ref sim.cache);
         }
 
-        internal static void b2SnapJoint(ref B2SnapStream s, B2Joint joint)
+        internal static void b2SnapJoint(ref B2SnapStream s, ref B2Joint joint)
         {
             s.Raw(ref joint.setIndex);
             s.Raw(ref joint.colorIndex);
@@ -186,7 +186,7 @@ namespace Box2D.NET
             s.Raw(ref joint.collideConnected);
         }
 
-        internal static void b2SnapJointSim(ref B2SnapStream s, B2JointSim sim)
+        internal static void b2SnapJointSim(ref B2SnapStream s, ref B2JointSim sim)
         {
             s.Raw(ref sim.jointId);
             s.Raw(ref sim.bodyIdA);
@@ -206,13 +206,13 @@ namespace Box2D.NET
             s.Raw(ref sim.uj);
         }
 
-        internal static void b2SnapIslandSim(ref B2SnapStream s, B2IslandSim sim)
+        internal static void b2SnapIslandSim(ref B2SnapStream s, ref B2IslandSim sim)
         {
             s.Raw(ref sim.islandId);
         }
 
         // Solver set: setIndex + 5 arrays
-        internal static void b2SnapSolverSet(ref B2SnapStream s, B2SolverSet set)
+        internal static void b2SnapSolverSet(ref B2SnapStream s, ref B2SolverSet set)
         {
             s.Raw(ref set.setIndex);
             b2SnapObjectArray(ref s, ref set.bodySims, b2SnapBodySim);
@@ -222,7 +222,7 @@ namespace Box2D.NET
             b2SnapObjectArray(ref s, ref set.islandSims, b2SnapIslandSim);
         }
 
-        internal static void b2SnapChain(ref B2SnapStream s, B2ChainShape chain)
+        internal static void b2SnapChain(ref B2SnapStream s, ref B2ChainShape chain)
         {
             s.Raw(ref chain.id);
             s.Raw(ref chain.bodyId);
@@ -249,7 +249,7 @@ namespace Box2D.NET
             s.RawSpan(chain.shapeIndices, chain.segmentCount);
         }
 
-        internal static void b2SnapSensor(ref B2SnapStream s, B2Sensor sensor)
+        internal static void b2SnapSensor(ref B2SnapStream s, ref B2Sensor sensor)
         {
             s.Raw(ref sensor.shapeId);
             b2SnapPodArray(ref s, ref sensor.hits);
@@ -257,7 +257,7 @@ namespace Box2D.NET
             b2SnapPodArray(ref s, ref sensor.overlaps2);
         }
 
-        internal static void b2SnapIsland(ref B2SnapStream s, B2Island island)
+        internal static void b2SnapIsland(ref B2SnapStream s, ref B2Island island)
         {
             s.Raw(ref island.setIndex);
             s.Raw(ref island.localIndex);
@@ -288,15 +288,15 @@ namespace Box2D.NET
             s.RawSpan(array.data, count);
         }
 
-        // Array of objects: count then every element in turn
-        private static void b2SnapObjectArray<T>(ref B2SnapStream s, ref B2Array<T> array, b2SnapVisitFcn<T> visit) where T : class, new()
+        // Array of objects or structs: count then every element in turn
+        private static void b2SnapObjectArray<T>(ref B2SnapStream s, ref B2Array<T> array, b2SnapVisitFcn<T> visit) where T : new()
         {
             int count = array.count;
             s.Raw(ref count);
 
             if (s.writing == false)
             {
-                if (s.CheckCount(count, IntPtr.Size, B2SnapSize<T>.Get(visit)) == false)
+                if (s.CheckCount(count, typeof(T).IsValueType ? Unsafe.SizeOf<T>() : IntPtr.Size, B2SnapSize<T>.Get(visit)) == false)
                 {
                     return;
                 }
@@ -320,13 +320,13 @@ namespace Box2D.NET
 
             for (int i = 0; i < count; ++i)
             {
-                visit(ref s, array.data[i]);
+                visit(ref s, ref array.data[i]);
             }
         }
 
         // Serialized size of a default element. This is the smallest possible element because names and nested
         // arrays only add to it.
-        private static class B2SnapSize<T> where T : class, new()
+        private static class B2SnapSize<T> where T : new()
         {
             private static int s_size;
 
@@ -337,7 +337,8 @@ namespace Box2D.NET
                     B2RecBuffer counter = new B2RecBuffer();
                     counter.countOnly = true;
                     B2SnapStream s = new B2SnapStream(counter);
-                    visit(ref s, new T());
+                    T element = new T();
+                    visit(ref s, ref element);
 
                     // A default chain looks live but has no segments, so it has the size of a free slot
                     s_size = s.buffer.size;

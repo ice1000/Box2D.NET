@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using static Box2D.NET.B2Tables;
 using static Box2D.NET.B2Arrays;
 using static Box2D.NET.B2DynamicTrees;
@@ -480,20 +481,20 @@ namespace Box2D.NET
             return a.c * b.c + a.s * b.s;
         }
 
-        private static B2BodySim b2ResolveContactBodySim(B2World world, B2BodySim[] awakeSims, B2BodySim[] staticSims, int encodedIndex,
+        private static ref B2BodySim b2ResolveContactBodySim(B2World world, B2BodySim[] awakeSims, B2BodySim[] staticSims, int encodedIndex,
             int bodyId)
         {
             if (encodedIndex >= 0)
             {
-                return awakeSims[encodedIndex];
+                return ref awakeSims[encodedIndex];
             }
 
             if (b2IsStaticSimIndex(encodedIndex))
             {
-                return staticSims[-encodedIndex - 2];
+                return ref staticSims[-encodedIndex - 2];
             }
 
-            return b2GetBodySim(world, b2Array_Get(ref world.bodies, bodyId));
+            return ref b2GetBodySim(world, b2Array_Get(ref world.bodies, bodyId));
         }
 
         internal static void b2CollideTask(int startIndex, int endIndex, int workerIndex, object context)
@@ -536,7 +537,7 @@ namespace Box2D.NET
                     spanBase = spans[spanIndex].contacts;
                 }
 
-                B2ContactSim contactSim = spanBase[contactIndex - spanStart];
+                ref B2ContactSim contactSim = ref spanBase[contactIndex - spanStart];
 
                 int contactId = contactSim.contactId;
                 int shapeIdA = contactSim.shapeIdA;
@@ -562,8 +563,8 @@ namespace Box2D.NET
                     int encodedB = contactSim.encodedBodySimB;
 
                     // These only load the body id from the shape if the body is sleeping.
-                    B2BodySim bodySimA = b2ResolveContactBodySim(world, awakeSims, staticSims, encodedA, shapeA.bodyId);
-                    B2BodySim bodySimB = b2ResolveContactBodySim(world, awakeSims, staticSims, encodedB, shapeB.bodyId);
+                    ref B2BodySim bodySimA = ref b2ResolveContactBodySim(world, awakeSims, staticSims, encodedA, shapeA.bodyId);
+                    ref B2BodySim bodySimB = ref b2ResolveContactBodySim(world, awakeSims, staticSims, encodedB, shapeB.bodyId);
                     B2WorldTransform transformA = bodySimA.transform;
                     B2WorldTransform transformB = bodySimB.transform;
 
@@ -656,7 +657,7 @@ namespace Box2D.NET
 
                     // This updates solid contacts
                     bool touching =
-                        b2UpdateContact(world, contactSim, shapeA, transformA, centerOffsetA, shapeB, transformB, centerOffsetB);
+                        b2UpdateContact(world, ref contactSim, shapeA, transformA, centerOffsetA, shapeB, transformB, centerOffsetB);
 
                     // State changes that affect island connectivity. Also affects contact events.
                     if (touching == true && wasTouching == false)
@@ -698,7 +699,7 @@ namespace Box2D.NET
             b2TracyCZoneEnd(B2TracyCZone.collide_task);
         }
 
-        internal static void b2AddNonTouchingContact(B2World world, B2Contact contact, B2ContactSim contactSim)
+        internal static void b2AddNonTouchingContact(B2World world, B2Contact contact, in B2ContactSim contactSim)
         {
             B2_ASSERT(contact.setIndex == (int)B2SolverSetType.b2_awakeSet);
             B2SolverSet set = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
@@ -716,7 +717,7 @@ namespace Box2D.NET
             int movedIndex = b2Array_RemoveSwap(ref set.contactSims, localIndex);
             if (movedIndex != B2_NULL_INDEX)
             {
-                B2ContactSim movedContactSim = set.contactSims.data[localIndex];
+                ref B2ContactSim movedContactSim = ref set.contactSims.data[localIndex];
                 B2Contact movedContact = b2Array_Get(ref world.contacts, movedContactSim.contactId);
                 B2_ASSERT(movedContact.setIndex == setIndex);
                 B2_ASSERT(movedContact.localIndex == movedIndex);
@@ -849,17 +850,17 @@ namespace Box2D.NET
                     int colorIndex = contact.colorIndex;
                     int localIndex = contact.localIndex;
 
-                    B2ContactSim contactSim = null;
+                    ref B2ContactSim contactSim = ref Unsafe.NullRef<B2ContactSim>();
                     if (colorIndex != B2_NULL_INDEX)
                     {
                         // contact lives in constraint graph
                         B2_ASSERT(0 <= colorIndex && colorIndex < B2_GRAPH_COLOR_COUNT);
                         ref B2GraphColor color = ref graphColors[colorIndex];
-                        contactSim = b2Array_Get(ref color.contactSims, localIndex);
+                        contactSim = ref b2Array_Get(ref color.contactSims, localIndex);
                     }
                     else
                     {
-                        contactSim = b2Array_Get(ref awakeSet.contactSims, localIndex);
+                        contactSim = ref b2Array_Get(ref awakeSet.contactSims, localIndex);
                     }
 
                     uint flags = contact.flags;
@@ -870,7 +871,7 @@ namespace Box2D.NET
                         // Bounding boxes no longer overlap
                         b2DestroyContact(world, contact);
                         contact = null;
-                        contactSim = null;
+                        contactSim = ref Unsafe.NullRef<B2ContactSim>();
                     }
                     else if (0 != (simFlags & (uint)B2ContactFlags.b2_simStartedTouching))
                     {
@@ -907,7 +908,7 @@ namespace Box2D.NET
 
                         // Contact sim pointer may have become orphaned due to awake set growth,
                         // so I just need to refresh it.
-                        contactSim = b2Array_Get(ref awakeSet.contactSims, localIndex);
+                        contactSim = ref b2Array_Get(ref awakeSet.contactSims, localIndex);
 
                         contactSim.simFlags &= ~(uint)B2ContactFlags.b2_simStartedTouching;
 
@@ -916,7 +917,7 @@ namespace Box2D.NET
 
                         // This destroys the contact sim
                         b2RemoveNonTouchingContact(world, (int)B2SolverSetType.b2_awakeSet, localIndex);
-                        contactSim = null;
+                        contactSim = ref Unsafe.NullRef<B2ContactSim>();
                     }
                     else if (0 != (simFlags & (uint)B2ContactFlags.b2_simStoppedTouching))
                     {
@@ -950,7 +951,7 @@ namespace Box2D.NET
                         b2AddNonTouchingContact(world, contact, contactSim);
                         b2RemoveContactFromGraph(world, bodyIdA, bodyIdB, colorIndex, localIndex);
                         contact = null;
-                        contactSim = null;
+                        contactSim = ref Unsafe.NullRef<B2ContactSim>();
                     }
 
                     // Clear the smallest set bit
@@ -1557,7 +1558,7 @@ namespace Box2D.NET
             if (draw.drawShapes)
             {
                 B2Body body = b2Array_Get(ref world.bodies, shape.bodyId);
-                B2BodySim bodySim = b2GetBodySim(world, body);
+                ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
                 B2HexColor color;
 
@@ -1684,7 +1685,7 @@ namespace Box2D.NET
                     if (draw.drawBodyNames && !string.IsNullOrEmpty(body.name))
                     {
                         Vector2 offset = new Vector2(0.1f, 0.1f);
-                        B2BodySim bodySim = b2GetBodySim(world, body);
+                        ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
                         B2WorldTransform transform = new B2WorldTransform(bodySim.center, bodySim.transform.q);
                         B2Pos p = b2TransformWorldPoint(transform, offset);
@@ -1694,7 +1695,7 @@ namespace Box2D.NET
                     if (draw.drawMass && body.type == B2BodyType.b2_dynamicBody)
                     {
                         Vector2 offset = new Vector2(0.1f, 0.1f);
-                        B2BodySim bodySim = b2GetBodySim(world, body);
+                        ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
                         B2WorldTransform transform = new B2WorldTransform(bodySim.center, bodySim.transform.q);
                         draw.DrawLineFcn(bodySim.center0, bodySim.center, B2HexColor.b2_colorWhiteSmoke, draw.context);
@@ -1740,11 +1741,11 @@ namespace Box2D.NET
                             // avoid double draw
                             if (b2GetBit(ref world.debugContactSet, contactId) == false)
                             {
-                                B2ContactSim contactSim = b2GetContactSim(world, contact);
+                                ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                                 B2Body bodyA = b2Array_Get(ref world.bodies, contact.edges[0].bodyId);
-                                B2BodySim bodySimA = b2GetBodySim(world, bodyA);
+                                ref B2BodySim bodySimA = ref b2GetBodySim(world, bodyA);
                                 B2Body bodyB = b2Array_Get(ref world.bodies, contact.edges[1].bodyId);
-                                B2BodySim bodySimB = b2GetBodySim(world, bodyB);
+                                ref B2BodySim bodySimB = ref b2GetBodySim(world, bodyB);
 
                                 int pointCount = contactSim.manifold.pointCount;
                                 Vector2 normal = contactSim.manifold.normal;
@@ -1975,7 +1976,7 @@ namespace Box2D.NET
                     continue;
                 }
 
-                B2BodySim sim = b2GetBodySim(world, body);
+                ref B2BodySim sim = ref b2GetBodySim(world, body);
 
                 hash = b2FnvMixPosition(hash, sim.transform.p);
                 hash = b2FnvMixFloat(hash, sim.transform.q.c);
@@ -2009,8 +2010,7 @@ namespace Box2D.NET
                 hash = b2FnvMixInt(hash, contact.localIndex);
 
                 // Manifold points + impulses from the contact sim
-                B2ContactSim sim = b2GetContactSim(world, contact);
-                if (sim != null)
+                ref B2ContactSim sim = ref b2GetContactSim(world, contact);
                 {
                     ref B2Manifold m = ref sim.manifold;
                     hash = b2FnvMixInt(hash, m.pointCount);
@@ -3892,7 +3892,7 @@ void b2World_Dump()
             int localIndex = body.localIndex;
             B2SolverSet set = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
             ref B2BodyState state = ref b2Array_Get(ref set.bodyStates, localIndex);
-            B2BodySim bodySim = b2Array_Get(ref set.bodySims, localIndex);
+            ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, localIndex);
             state.linearVelocity = b2MulAdd(state.linearVelocity, bodySim.invMass, impulse);
 
             // Lever arm from the center of mass to the closest point, rotated to world
@@ -4121,7 +4121,7 @@ void b2World_Dump()
                         totalBodyCount += set.bodySims.count;
                         for (int i = 0; i < set.bodySims.count; ++i)
                         {
-                            B2BodySim bodySim = set.bodySims.data[i];
+                            ref B2BodySim bodySim = ref set.bodySims.data[i];
 
                             int bodyId = bodySim.bodyId;
                             B2_ASSERT(0 <= bodyId && bodyId < world.bodies.count);
@@ -4238,7 +4238,7 @@ void b2World_Dump()
                         totalContactCount += set.contactSims.count;
                         for (int i = 0; i < set.contactSims.count; ++i)
                         {
-                            B2ContactSim contactSim = set.contactSims.data[i];
+                            ref B2ContactSim contactSim = ref set.contactSims.data[i];
                             B2Contact contact = b2Array_Get(ref world.contacts, contactSim.contactId);
                             if (setIndex == (int)B2SolverSetType.b2_awakeSet)
                             {
@@ -4315,7 +4315,7 @@ void b2World_Dump()
                 totalContactCount += color.contactSims.count;
                 for (int i = 0; i < color.contactSims.count; ++i)
                 {
-                    B2ContactSim contactSim = color.contactSims.data[i];
+                    ref B2ContactSim contactSim = ref color.contactSims.data[i];
                     B2Contact contact = b2Array_Get(ref world.contacts, contactSim.contactId);
                     // contact should be touching in the constraint graph or awaiting transfer to non-touching
                     B2_ASSERT(contactSim.manifold.pointCount > 0 ||
@@ -4472,7 +4472,7 @@ void b2World_Dump()
                     B2_ASSERT(touching == false && setId == (int)B2SolverSetType.b2_disabledSet);
                 }
 
-                B2ContactSim contactSim = b2GetContactSim(world, contact);
+                ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                 B2_ASSERT(contactSim.contactId == contactIndex);
                 B2_ASSERT(contactSim.bodyIdA == contact.edges[0].bodyId);
                 B2_ASSERT(contactSim.bodyIdB == contact.edges[1].bodyId);

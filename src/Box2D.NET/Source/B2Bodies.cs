@@ -79,7 +79,7 @@ namespace Box2D.NET
         /// Build a sweep relative to a base position so continuous collision keeps float precision far
         /// from the origin. The base cancels out of the relative motion the TOI actually solves.
         /// </summary>
-        public static B2Sweep b2MakeRelativeSweep(B2BodySim bodySim, in B2Pos @base)
+        public static B2Sweep b2MakeRelativeSweep(in B2BodySim bodySim, in B2Pos @base)
         {
             B2Sweep s = new B2Sweep();
             s.c1 = b2SubPos(bodySim.center0, @base);
@@ -113,7 +113,7 @@ namespace Box2D.NET
                 int edgeIndex = contactKey & 1;
 
                 B2Contact contact = b2Array_Get(ref world.contacts, contactId);
-                B2ContactSim contactSim = b2GetContactSim(world, contact);
+                ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
 
                 if (edgeIndex == 0)
                 {
@@ -142,7 +142,7 @@ namespace Box2D.NET
         public static B2WorldTransform b2GetBodyTransformQuick(B2World world, B2Body body)
         {
             B2SolverSet set = b2Array_Get(ref world.solverSets, body.setIndex);
-            B2BodySim bodySim = b2Array_Get(ref set.bodySims, body.localIndex);
+            ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, body.localIndex);
             return bodySim.transform;
         }
 
@@ -161,11 +161,10 @@ namespace Box2D.NET
             return new B2BodyId(bodyId + 1, world.worldId, body.generation);
         }
 
-        public static B2BodySim b2GetBodySim(B2World world, B2Body body)
+        public static ref B2BodySim b2GetBodySim(B2World world, B2Body body)
         {
             B2SolverSet set = b2Array_Get(ref world.solverSets, body.setIndex);
-            B2BodySim bodySim = b2Array_Get(ref set.bodySims, body.localIndex);
-            return bodySim;
+            return ref b2Array_Get(ref set.bodySims, body.localIndex);
         }
 
         /// <summary>
@@ -197,7 +196,7 @@ namespace Box2D.NET
         /// </summary>
         public static void b2SyncBodyFlags(B2World world, B2Body body)
         {
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
             // Preserve the sim only flags: fast for contact recycling, time of impact for debug draw.
             bodySim.flags = (bodySim.flags & (uint)(B2BodyFlags.b2_isFast | B2BodyFlags.b2_hadTimeOfImpact)) | (body.flags & ~(uint)B2BodyFlags.b2_bodyTransientFlags);
@@ -634,7 +633,7 @@ namespace Box2D.NET
                     contactData[index].shapeIdA = new B2ShapeId(shapeA.id + 1, bodyId.world0, shapeA.generation);
                     contactData[index].shapeIdB = new B2ShapeId(shapeB.id + 1, bodyId.world0, shapeB.generation);
 
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                     contactData[index].manifold = contactSim.manifold;
 
                     index += 1;
@@ -680,7 +679,7 @@ namespace Box2D.NET
             return aabb;
         }
 
-        private static void b2UpdateInverseInertia(B2Body body, B2BodySim bodySim)
+        private static void b2UpdateInverseInertia(B2Body body, ref B2BodySim bodySim)
         {
             if (body.inertia > 0.0f && (body.flags & (uint)B2BodyFlags.b2_fixedRotation) == 0)
             {
@@ -697,7 +696,7 @@ namespace Box2D.NET
             // Mass is no longer dirty
             body.flags &= ~(uint)B2BodyFlags.b2_dirtyMass;
 
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
             // Compute mass data from shapes. Each shape has its own density.
             body.mass = 0.0f;
@@ -788,7 +787,7 @@ namespace Box2D.NET
 
             B2_ASSERT(body.inertia >= 0.0f);
 
-            b2UpdateInverseInertia(body, bodySim);
+            b2UpdateInverseInertia(body, ref bodySim);
 
             // Move center of mass.
             B2Pos oldCenter = bodySim.center;
@@ -826,7 +825,7 @@ namespace Box2D.NET
                     int edgeIndex = edgeKey & 1;
 
                     B2Contact contact = b2Array_Get(ref world.contacts, contactId);
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                     contactSim.simFlags &= ~(uint)B2ContactFlags.b2_simRelativeTransformValid;
 
                     edgeKey = contact.edges[edgeIndex].nextKey;
@@ -921,7 +920,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodySetTransform(world.recording, bodyId, position, rotation);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
             bodySim.transform.p = position;
             bodySim.transform.q = rotation;
@@ -1090,7 +1089,7 @@ namespace Box2D.NET
                 return;
             }
 
-            B2BodySim sim = b2GetBodySim(world, body);
+            ref B2BodySim sim = ref b2GetBodySim(world, body);
 
             // Compute linear velocity. The center difference is taken in world precision then demoted
             bool fixedRotation = (body.flags & (uint)B2BodyFlags.b2_fixedRotation) != 0;
@@ -1141,7 +1140,7 @@ namespace Box2D.NET
             }
 
             B2SolverSet set = b2Array_Get(ref world.solverSets, body.setIndex);
-            B2BodySim bodySim = b2Array_Get(ref set.bodySims, body.localIndex);
+            ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, body.localIndex);
 
             Vector2 r = b2RotateVector(bodySim.transform.q, b2Sub(localPoint, bodySim.localCenter));
             Vector2 v = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, r));
@@ -1162,7 +1161,7 @@ namespace Box2D.NET
             }
 
             B2SolverSet set = b2Array_Get(ref world.solverSets, body.setIndex);
-            B2BodySim bodySim = b2Array_Get(ref set.bodySims, body.localIndex);
+            ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, body.localIndex);
 
             Vector2 r = b2SubPos(worldPoint, bodySim.center);
             Vector2 v = b2Add(state.linearVelocity, b2CrossSV(state.angularVelocity, r));
@@ -1200,7 +1199,7 @@ namespace Box2D.NET
 
             if (body.setIndex == (int)B2SolverSetType.b2_awakeSet)
             {
-                B2BodySim bodySim = b2GetBodySim(world, body);
+                ref B2BodySim bodySim = ref b2GetBodySim(world, body);
                 bodySim.force = b2Add(bodySim.force, force);
                 bodySim.torque += b2Cross(b2SubPos(point, bodySim.center), force);
             }
@@ -1234,7 +1233,7 @@ namespace Box2D.NET
 
             if (body.setIndex == (int)B2SolverSetType.b2_awakeSet)
             {
-                B2BodySim bodySim = b2GetBodySim(world, body);
+                ref B2BodySim bodySim = ref b2GetBodySim(world, body);
                 bodySim.force = b2Add(bodySim.force, force);
             }
         }
@@ -1267,7 +1266,7 @@ namespace Box2D.NET
 
             if (body.setIndex == (int)B2SolverSetType.b2_awakeSet)
             {
-                B2BodySim bodySim = b2GetBodySim(world, body);
+                ref B2BodySim bodySim = ref b2GetBodySim(world, body);
                 bodySim.torque += torque;
             }
         }
@@ -1284,7 +1283,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodyClearForces(world.recording, bodyId);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             bodySim.force = Vector2Zero;
             bodySim.torque = 0.0f;
         }
@@ -1327,7 +1326,7 @@ namespace Box2D.NET
                 int localIndex = body.localIndex;
                 B2SolverSet set = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
                 ref B2BodyState state = ref b2Array_Get(ref set.bodyStates, localIndex);
-                B2BodySim bodySim = b2Array_Get(ref set.bodySims, localIndex);
+                ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, localIndex);
                 state.linearVelocity = b2MulAdd(state.linearVelocity, bodySim.invMass, impulse);
                 state.angularVelocity += bodySim.invInertia * b2Cross(b2SubPos(point, bodySim.center), impulse);
 
@@ -1368,7 +1367,7 @@ namespace Box2D.NET
                 int localIndex = body.localIndex;
                 B2SolverSet set = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
                 ref B2BodyState state = ref b2Array_Get(ref set.bodyStates, localIndex);
-                B2BodySim bodySim = b2Array_Get(ref set.bodySims, localIndex);
+                ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, localIndex);
                 state.linearVelocity = b2MulAdd(state.linearVelocity, bodySim.invMass, impulse);
 
                 b2LimitVelocity(ref state, world.maxLinearSpeed);
@@ -1410,7 +1409,7 @@ namespace Box2D.NET
                 int localIndex = body.localIndex;
                 B2SolverSet set = b2Array_Get(ref world.solverSets, (int)B2SolverSetType.b2_awakeSet);
                 ref B2BodyState state = ref b2Array_Get(ref set.bodyStates, localIndex);
-                B2BodySim bodySim = b2Array_Get(ref set.bodySims, localIndex);
+                ref B2BodySim bodySim = ref b2Array_Get(ref set.bodySims, localIndex);
                 state.angularVelocity += bodySim.invInertia * impulse;
             }
         }
@@ -1709,7 +1708,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.localCenter;
         }
         /// <summary>
@@ -1719,7 +1718,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.center;
         }
         /// <summary>
@@ -1742,7 +1741,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodySetMassData(world.recording, bodyId, massData);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
 
             body.mass = massData.mass;
             body.inertia = massData.rotationalInertia;
@@ -1762,7 +1761,7 @@ namespace Box2D.NET
             }
 
             bodySim.invMass = body.mass > 0.0f ? 1.0f / body.mass : 0.0f;
-            b2UpdateInverseInertia(body, bodySim);
+            b2UpdateInverseInertia(body, ref bodySim);
 
             // Update extents using supplied mass center.
             bodySim.minExtent = B2_HUGE;
@@ -1786,7 +1785,7 @@ namespace Box2D.NET
                     int edgeIndex = edgeKey & 1;
 
                     B2Contact contact = b2Array_Get(ref world.contacts, contactId);
-                    B2ContactSim contactSim = b2GetContactSim(world, contact);
+                    ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
                     contactSim.simFlags &= ~(uint)B2ContactFlags.b2_simRelativeTransformValid;
 
                     edgeKey = contact.edges[edgeIndex].nextKey;
@@ -1802,7 +1801,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             B2MassData massData = new B2MassData(body.mass, bodySim.localCenter, body.inertia);
             return massData;
         }
@@ -1844,7 +1843,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodySetLinearDamping(world.recording, bodyId, linearDamping);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             bodySim.linearDamping = linearDamping;
         }
         /// <summary>
@@ -1854,7 +1853,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.linearDamping;
         }
         /// <summary>
@@ -1873,7 +1872,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodySetAngularDamping(world.recording, bodyId, angularDamping);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             bodySim.angularDamping = angularDamping;
         }
         /// <summary>
@@ -1883,7 +1882,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.angularDamping;
         }
         /// <summary>
@@ -1904,7 +1903,7 @@ namespace Box2D.NET
             if (world.recording != null) b2RecWrite_BodySetGravityScale(world.recording, bodyId, gravityScale);
 
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             bodySim.gravityScale = gravityScale;
         }
         /// <summary>
@@ -1915,7 +1914,7 @@ namespace Box2D.NET
             B2_ASSERT(b2Body_IsValid(bodyId));
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.gravityScale;
         }
         /// <summary>
@@ -2310,8 +2309,8 @@ namespace Box2D.NET
                 state.angularVelocity = 0.0f;
             }
 
-            B2BodySim bodySim = b2GetBodySim(world, body);
-            b2UpdateInverseInertia(body, bodySim);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
+            b2UpdateInverseInertia(body, ref bodySim);
         }
 
         /// <summary>
@@ -2358,7 +2357,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return (bodySim.flags & (uint)B2BodyFlags.b2_isBullet) != 0;
         }
 
@@ -2561,7 +2560,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.minExtent;
         }
 
@@ -2572,7 +2571,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.maxExtent;
         }
 
@@ -2583,7 +2582,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(bodyId.world0);
             B2Body body = b2GetBodyFullId(world, bodyId);
-            B2BodySim bodySim = b2GetBodySim(world, body);
+            ref B2BodySim bodySim = ref b2GetBodySim(world, body);
             return bodySim.maxExtent + b2Length(bodySim.localCenter);
         }
     }

@@ -458,7 +458,7 @@ namespace Box2D.NET
                 int movedIndex = b2Array_RemoveSwap(ref set.contactSims, contact.localIndex);
                 if (movedIndex != B2_NULL_INDEX)
                 {
-                    B2ContactSim movedContactSim = set.contactSims.data[contact.localIndex];
+                    ref B2ContactSim movedContactSim = ref set.contactSims.data[contact.localIndex];
                     B2Contact movedContact = b2Array_Get(ref world.contacts, movedContactSim.contactId);
                     movedContact.localIndex = contact.localIndex;
                 }
@@ -478,18 +478,18 @@ namespace Box2D.NET
             }
         }
 
-        internal static B2ContactSim b2GetContactSim(B2World world, B2Contact contact)
+        internal static ref B2ContactSim b2GetContactSim(B2World world, B2Contact contact)
         {
             if (contact.setIndex == (int)B2SolverSetType.b2_awakeSet && contact.colorIndex != B2_NULL_INDEX)
             {
                 // contact lives in constraint graph
                 B2_ASSERT(0 <= contact.colorIndex && contact.colorIndex < B2_GRAPH_COLOR_COUNT);
                 ref B2GraphColor color = ref world.constraintGraph.colors[contact.colorIndex];
-                return b2Array_Get(ref color.contactSims, contact.localIndex);
+                return ref b2Array_Get(ref color.contactSims, contact.localIndex);
             }
 
             B2SolverSet set = b2Array_Get(ref world.solverSets, contact.setIndex);
-            return b2Array_Get(ref set.contactSims, contact.localIndex);
+            return ref b2Array_Get(ref set.contactSims, contact.localIndex);
         }
 
 
@@ -516,7 +516,7 @@ namespace Box2D.NET
             return polygon.radius + 0.25f * innerRadius;
         }
 
-        internal static bool b2UpdateContact(B2World world, B2ContactSim contactSim, B2Shape shapeA, in B2WorldTransform transformA, Vector2 centerOffsetA,
+        internal static bool b2UpdateContact(B2World world, ref B2ContactSim contactSim, B2Shape shapeA, in B2WorldTransform transformA, Vector2 centerOffsetA,
             B2Shape shapeB, in B2WorldTransform transformB, Vector2 centerOffsetB)
         {
             // Save old manifold
@@ -745,7 +745,7 @@ namespace Box2D.NET
         {
             B2World world = b2GetWorld(contactId.world0);
             B2Contact contact = b2GetContactFullId(world, contactId);
-            B2ContactSim contactSim = b2GetContactSim(world, contact);
+            ref B2ContactSim contactSim = ref b2GetContactSim(world, contact);
             B2Shape shapeA = b2Array_Get(ref world.shapes, contact.shapeIdA);
             B2Shape shapeB = b2Array_Get(ref world.shapes, contact.shapeIdB);
 

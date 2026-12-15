@@ -10,7 +10,7 @@ namespace Box2D.NET
     /// Body simulation data used for integration of position and velocity
     /// Transform data used for collision and solver preparation.
     /// </summary>
-    public class B2BodySim : IB2ArraySlot<B2BodySim>
+    public struct B2BodySim
     {
         /// <summary>
         /// transform for body origin, double translation in large world mode
@@ -86,7 +86,7 @@ namespace Box2D.NET
             flags = 0;
         }
 
-        public void CopyFrom(B2BodySim other)
+        public void CopyFrom(in B2BodySim other)
         {
             transform = other.transform;
 

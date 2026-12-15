@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 Erin Catto
+﻿// SPDX-FileCopyrightText: 2025 Erin Catto
 // SPDX-FileCopyrightText: 2026 Ikpil Choi(ikpil@naver.com)
 // SPDX-License-Identifier: MIT
 
@@ -95,8 +95,8 @@ namespace Box2D.NET
             int localIndexA = bodyA.localIndex;
             int localIndexB = bodyB.localIndex;
 
-            B2BodySim bodySimA = b2Array_Get(ref setA.bodySims, localIndexA);
-            B2BodySim bodySimB = b2Array_Get(ref setB.bodySims, localIndexB);
+            ref B2BodySim bodySimA = ref b2Array_Get(ref setA.bodySims, localIndexA);
+            ref B2BodySim bodySimB = ref b2Array_Get(ref setB.bodySims, localIndexB);
 
             float iA = bodySimA.invInertia;
             float iB = bodySimB.invInertia;

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2023 Erin Catto
+﻿// SPDX-FileCopyrightText: 2023 Erin Catto
 // SPDX-FileCopyrightText: 2026 Ikpil Choi(ikpil@naver.com)
 // SPDX-License-Identifier: MIT
 
@@ -35,7 +35,7 @@ public class B2LargeWorldTest
     {
         B2World world = b2GetWorldFromId(worldId);
         B2Body body = b2GetBodyFullId(world, bodyId);
-        B2BodySim sim = b2GetBodySim(world, body);
+        ref B2BodySim sim = ref b2GetBodySim(world, body);
         return b2SubPos(sim.center, baseVec);
     }
 

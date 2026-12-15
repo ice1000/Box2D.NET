@@ -272,8 +272,8 @@ namespace Box2D.NET
 
             B2Body bodyA = b2Array_Get(ref world.bodies, @base.bodyIdA);
             B2Body bodyB = b2Array_Get(ref world.bodies, @base.bodyIdB);
-            B2BodySim bodySimA = b2GetBodySim(world, bodyA);
-            B2BodySim bodySimB = b2GetBodySim(world, bodyB);
+            ref B2BodySim bodySimA = ref b2GetBodySim(world, bodyA);
+            ref B2BodySim bodySimB = ref b2GetBodySim(world, bodyB);
             ref B2BodyState bodyStateA = ref b2GetBodyState(world, bodyA, out bool awakeA);
             ref B2BodyState bodyStateB = ref b2GetBodyState(world, bodyB, out bool awakeB);
 
@@ -388,8 +388,8 @@ namespace Box2D.NET
             int localIndexA = bodyA.localIndex;
             int localIndexB = bodyB.localIndex;
 
-            B2BodySim bodySimA = b2Array_Get(ref setA.bodySims, localIndexA);
-            B2BodySim bodySimB = b2Array_Get(ref setB.bodySims, localIndexB);
+            ref B2BodySim bodySimA = ref b2Array_Get(ref setA.bodySims, localIndexA);
+            ref B2BodySim bodySimB = ref b2Array_Get(ref setB.bodySims, localIndexB);
 
             float mA = bodySimA.invMass;
             float iA = bodySimA.invInertia;

@@ -9,7 +9,7 @@ namespace Box2D.NET
     /// AABB in the broad-phase (except if filtered). Therefore a contact object may exist
     /// that has no contact points.
     /// </summary>
-    public class B2ContactSim : IB2ArraySlot<B2ContactSim>
+    public struct B2ContactSim
     {
         public int contactId;
 
@@ -57,7 +57,7 @@ namespace Box2D.NET
 
         public B2SimplexCache cache;
 
-        public void CopyFrom(B2ContactSim other)
+        public void CopyFrom(in B2ContactSim other)
         {
             contactId = other.contactId;
             cachedRotationA = other.cachedRotationA;

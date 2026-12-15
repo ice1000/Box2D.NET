@@ -77,7 +77,7 @@ namespace Box2D.NET
 
             for (int i = 0; i < contactCount; ++i)
             {
-                B2ContactSim contactSim = contacts[i];
+                ref B2ContactSim contactSim = ref contacts[i];
 
                 ref B2Manifold manifold = ref contactSim.manifold;
                 int pointCount = manifold.pointCount;
@@ -791,7 +791,7 @@ namespace Box2D.NET
             for (int i = 0; i < contactCount; ++i)
             {
                 ref readonly B2ContactConstraint constraint = ref constraints[i];
-                B2ContactSim contactSim = contactSims[i];
+                ref B2ContactSim contactSim = ref contactSims[i];
                 ref B2Manifold manifold = ref contactSim.manifold;
                 int pointCount = manifold.pointCount;
 
